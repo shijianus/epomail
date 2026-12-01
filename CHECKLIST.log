@@ -1,3 +1,17 @@
+### 受控 Staging 候选分支无损同步与 PR #5 评审收口 (2026-12-01)
+*   **状态警示**: **⚠️ 含待吊销历史凭据，禁止上线**（全历史 Gitleaks 命中既有基线 12 项，含 `a2217fd`/`9554b59` 历史 Mailjet API 凭据对 `sha256:ed306a6a65652b9d` / `sha256:f7a38c85167092c2` 及 `2bbb582`/`2136d54` 历史开发配置密钥 `sha256:6177b460bbd55876`；未添加豁免绕过，须由负责人完成人工吊销轮换与 `credential-retirement` 签署）。
+*   **关联提交 (Git Commit)**:
+    - `3705e5d`: 基于 `fda9b789e646cf6483ad5cb5ac9aed7c161238b6` 无损合入 `origin/master`（`24870add2909702d5dcf8036abf0d45ecbd0203d`），零冲突、零代码回退。
+    - `0356c504060e52322a0050f25fa235adfc4216a2` (Short: `0356c50`): `intDB` 播种 `setting` 前先执行幂等 `v2_7DB` 重命名旧列 `auto_refresh_time`。
+    - `0ab7d97b5d801ef34856213f53d7ed46bb0a1fb4` (Short: `0ab7d97`): 为无归属邮件（`user_id=0`）签发绑定管理员身份与 `auth_version` 的可撤销附件能力令牌，保持拒绝历史无主链接。
+    - `66058d9f433ca12066156e723e77f977dbf17f01` (Short: `66058d9`): 增加会话打开期间的附件到期续签定时器、可见性恢复与旧会话展开刷新，保持渲染阶段无状态写操作。
+    - `8b5c4147ab0ebcfb314c1fc4a2405e7d5d595504` (Short: `8b5c414`): 回复与转发引用内嵌图片材质化补齐 `image/bmp` 支持并覆盖出站 CID 转换单测。
+    - `0fff49cfaccb59e4e28a05beba4b0da69a630425` (Short: `0fff49c`): 永久删除重入队时保留在途对象删除租约期限（`lease_token='requeued'`），并将前端 S3 连通性探测超时对齐至 65s。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] Worker 全量测试套件：69 文件 936/936 通过，离线 Mailjet 契约通过
+    - [x] 登录应用与多语言门禁：`temp_login_ui` typecheck + 单测 36/36 + OAuth E2E 17/17；六语门禁全绿（保留 11 个间接引用登录词条）
+    - [x] 前端/契约/安全扫描：Node 回归 186/186、PBKDF2 兼容 43/43、三子项 `pnpm audit --prod` 零高危漏洞、工作树与 PR 增量密钥扫描 0 命中
+
 ### Worker S3 XML 与历史密钥门禁复核 (2026-12-01)
 
 * 关联提交 `b45d70a3fe8c313123544b37e37e6f83f5999845`。实际 AWS SDK 在本地 workerd 的混合 HTTP 200 XML 响应上报 DOMParser 缺失；锁定同版本 SDK 的无 DOM 解析器后，逐项错误被正确返回。7 项 S3 专项通过，真实供应商待验。
