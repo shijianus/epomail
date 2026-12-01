@@ -1,3 +1,46 @@
+### Worker S3 XML 与历史密钥门禁复核 (2026-12-01)
+
+* 关联提交 `b45d70a3fe8c313123544b37e37e6f83f5999845`。实际 AWS SDK 在本地 workerd 的混合 HTTP 200 XML 响应上报 DOMParser 缺失；锁定同版本 SDK 的无 DOM 解析器后，逐项错误被正确返回。7 项 S3 专项通过，真实供应商待验。
+* 仓库固定版本 Gitleaks 按发布规则扫描，在既有开发基线历史中报告 12 项。发布负责人须按 credential-retirement 流程处理；全历史门禁仍阻断。
+
+### 窄屏菜单键盘复核 (2026-12-01)
+
+* 关联提交 `583e16c399dd7edefbedc1c2f76b37e88ea0c7cc`。Chromium 在前一归档复现侧栏遮罩后的写信按钮仍能取得焦点。移动端现将该按钮和页脚设置为 inert，Escape 收起侧栏并将焦点还给菜单按钮。修正后本地全栈浏览器 47/47，iOS Safari 待真机验收。
+
+### 公测分支推送前代码复核 (2026-11-30)
+
+* 共享 USER_S3 兼容性复核发现即时清理被退避时间推迟。修正后，两组本地 D1 回归 72 项通过，涵盖并发租约与永久失败。关联提交 `653c847bbe147d00297780ec5181c7205d5397b9`。
+* 复核范围为 `4fff19c28674622d1d355b66bb19db9eedb51a6c..b335ff779f5deaf6d3c794ce40a5ac8a88d75d9d`。首次 UI 和审计两次提交均在历史中，五张 PNG 和两个 JSON 为本地历史样本。
+* 并发 drain 可以提前移除永久失败记录。修复与相互重叠的真实本地 D1 操作回归在 `4230c234ef4449f0cd8f8ef435c30db37c8c2541`。S3/B2 的逐对象错误使用 SDK fixture。
+* 邮件列表的异步插入、快速预览切换、失去用户手势时的附件下载与窄屏抽屉焦点修复在 `85d512d670fe996b1e1db00a04a9391c37b05230`。Chromium 覆盖二次原生链接点击，物理 iOS 下载、草稿持久性及辅助功能需真机验收。
+* 11 个登录告知词条经组件、错误映射与 hook 核实均在使用。受保护发布分支的最终 SHA、实际 CI 制品、Staging 部署和独立签署记录按发布手册保存在候选之外。
+
+### 受控 Staging 候选修复复核 (2026-11-30)
+
+* **关联修复提交** `d2991c8b56fbbe67a7c5815dde66c63c682cf4f1`（`d2991c8`）。
+* **范围与结果** 私有附件过期和分批签名、回执驱动的多邮箱刷新、S3 部分失败和连接清理、命名环境与调度文档。原 UI 修复和截图已核实。记录区分了 SDK fixture、本地全栈、实际 Chromium 和待办的云端验收。[专项报告、命令和截图](doc/STAGING-CANDIDATE-2026-11-30.md)
+
+### Development branch audit and UI repairs (2026-11-30)
+
+Audited upstream `4fff19c28674622d1d355b66bb19db9eedb51a6c`. Local UI repairs and the release-runbook correction are in `1bafd24301d8d803b9a005fca62ab64e8ecaa650`. The report includes desktop and mobile Chromium walkthroughs, open attachment and delivery-status defects, local load measurements, and staging acceptance criteria. [Audit and repair plan](doc/MAIL-AUDIT-2026-11-30.md)
+
+### Production 初始化密钥轮换与云端验收专项 (2026-11-28)
+*   **验收归档提交 (Acceptance Commit)**: `fbd081116bc5153bd9a34e263095362c7de79b7c` (Short: `fbd0811`)，仅报告及脱敏证据；生产应用仍为本条列出的部署源码。
+*   **关联提交 (Git Commit)**: 部署源码 `8032f74086d027c06bf500e4b50b2a74e4cd31e1` (Short: `8032f74`)。
+*   **专项文档索引 (Detailed Doc)**: [轮换与独立审计交接包](doc/PRODUCTION-INIT-ROTATION-2026-11-28.md)。
+*   **体检/审计范围与方法 (Scope & Methodology)**:
+    1. 本地构建/隔离全栈与真实Production主域名、D1、KV、迁移并发锁、桌面1440及移动375浏览器、自然Cron。
+    2. 本轮只轮换init_secret与重部署既有应用；控制面身份、逐行存量摘要、真实API与浏览器、两轮finally物理清理及公开证据哈希。
+*   **核心发现与缺陷矩阵 (Key Findings & Matrix)**:
+    - **[P0·阻塞/安全]**: 本轮未发现存量删除或已核对字段改写；迁移锁与附件隔离通过。非全库所有字段等同声明。
+    - **[P1·登录可用性]**: 首轮210k测试哈希触发HTTP503/exceededCpu（CPU1054ms）；现行生产100k策略复测通过，但基线仍有3个210k账号风险未消除。
+    - **[P1·外部链路]**: 两域路由ready；未实测外部入站送达；外发保持禁用、Resend只读认证400，不能全量签收。
+    - **[P2·浏览器]**: Cloudflare自动分析脚本CSP冲突仍在；RUM配置读取403/code10000。会话撤销后的401/取消日志单独分类。
+*   **治理修复与回归结果 (Fixes & Verification)**:
+    - Secret API200、部署主域名SHA/Version与控制面100%流量一致；两条Wrangler成功后未退出，核实后终止，未重复变更。
+    - 本地专项66/66、全栈24/24、浏览器37/37、隐私11项；生产两次init200/并发409/最终锁0；四临时身份34表及相关KV清理无残留。
+    - 公开交接包保存首次失败及复测证据、最终数据摘要与文件哈希。指定临时密钥及原始操作日志已删除；无密钥明文进入报告。
+
 # Epocanvas Mail - 专项技术审计与系统体检报告汇编 (REPORTS.md)
 
 > 📌 **归档定位**：
@@ -6,6 +49,52 @@
 > 制度规范与工作流指引请见 [AGENTS.md](file:///home/shijian/projects/epocanvas-mail/AGENTS.md)。
 >
 > 每次执行系统级体检或专项审计时，请按时间倒序（最新置顶）追加至本文件。
+
+---
+
+### Production 真实云端发布与独立审计交接（2026-11-27）
+
+* **验收归档提交 (Acceptance Commit)**：`314afd1e389ad9ba85fd28afe064020645fa0eca`（Short: `314afd1`），仅报告及脱敏证据。
+* **关联提交 (Git Commit)**：部署及被测源码 `75197a0b7f8b56939e9b99fffe940ec416bfb8c5`（Short: `75197a0`）。
+* **专项文档索引 (Detailed Doc)**：[完整实测报告与交接包](doc/PRODUCTION-GO-LIVE-2026-11-27.md)；[脱敏证据清单](doc/validation/production-cloud-2026-11-27/manifest.json)。
+* **范围与方法**：用户明确授权的 Production init_secret 轮换、指定 SHA 部署、主域名真实 HTTP/Chromium、Cloudflare D1/KV、DNS/Email Routing 配置读取、Resend 只读就绪检查及 wrangler tail；没有用本地模拟结果替代云端验收。
+* **核心发现与缺陷矩阵**：
+  - **[P1·验收不符]**：登录及收件箱均可访问，但 Cloudflare 自动注入的 analytics beacon 被严格 script-src 拦截；登录 Console/CSP 各1，登录至收件箱 Console2，未捕获异常0。RUM API403/code10000，未改分析配置或放宽CSP；需仅对 mail.epocanvas.com 排除自动注入后复测。
+  - **[P1·外发未就绪]**：生产应用收发功能启用，独立外发开关保持false；Resend两域凭据只读检查HTTP400/validation_error，Mailjet未配置。没有真实外部送达或供应商超时/幂等验收结论。
+  - **[待人工·外部入站]**：epomail.bond/cyou的Cloudflare MX、Email Routing enabled/ready及catch-all至epomail已核对；仍需外部邮箱向交接账号两域地址发信确认最终送达。mail.epocanvas.com是无MX的Webmail主机名。
+* **治理与实测结果**：三套同SHA CI成功；新Deployment `d68c8695-dbfe-491e-bcdc-d39c215f55d3` / Version `f6a02306-836f-4cb4-9ec1-08ba85535eea`。迁移与重复初始化200、28关键表/15关键索引/6角色齐全、锁0；存量已核对字段摘要无删除/改写；Webhook401/413、真实KV私有附件200/无签名404/跨账号签发404、站内幂等通过；tail324秒含1次自然Cron，0exception/0error、4预期warning。
+* **交接与清理**：A为普通user_lv1，按用户指令保留其测试邮件和附件，密码仅会话交付；B物理清理，A自动化会话撤销；init secret本地文件和原始操作日志已删除。生产发布完成，**完整签收尚未通过**，人工修复/复测步骤与保留init轮换的回滚命令见报告。
+
+---
+
+### Staging 真实云端上线验收（2026-11-27）
+
+* **验收归档提交 (Acceptance Commit)**：`3e9299a683682427f05fe522f054df7be7c7556f`（Short: `3e9299a`）。
+* **关联提交 (Git Commit)**：被测及部署源码 `d35a74277c2263b69e409ef404e0eb5f54226b45`（Short: `d35a742`）。
+* **专项文档索引 (Detailed Doc)**：[完整报告与独立审计交接包](doc/STAGING-CLOUD-ACCEPTANCE-2026-11-27.md)；[脱敏证据清单](doc/validation/staging-cloud-2026-11-27/manifest.json)。
+* **范围与方法**：同 SHA 真实 GitHub push CI、显式 Staging 部署、真实 Cloudflare D1/KV/Worker API、Access 服务认证、Chromium、wrangler tail；没有生产资源访问或变更。
+* **核心发现与缺陷矩阵**：
+  - **[P1·验收不符]**：完整 CSP 的 `style-src` 仍含 `unsafe-inline`；跨账号签发拒绝为 HTTP 200 / JSON code 404，未签发链接，但不符合要求的 HTTP 403/404。
+  - **[P1·配置阻塞]**：无 Resend/Mailjet 发信通道、workers.dev 邮箱域无 MX/Email Routing、无 Staging R2/S3 桶；三类能力未伪记为通过。
+  - **[P2·存量配置]**：6 个角色行缺少标准 `user_base`，含 `custom`，重复初始化未修复；迁移约耗时 89–94 秒。
+* **治理修复与回归结果**：三个 CI 全绿后部署；Deployment ID `7879ec27-42f8-42f8-a317-1badbc2e354a`，Version ID `323e1f5e-7d00-42ad-9d30-0708cd5f14b0`。并发初始化 200/409、重复 200、28 表/15 索引、零残留迁移锁；Webhook 401/413/429/恢复401；A 私有附件200、无签名404、B裸读404；真实浏览器 Console/CSP/未捕获异常均0；3次自然Cron成功。
+* **交接与清理**：B在finally物理清理；A按用户要求保留普通账号与测试附件，密码仅会话交付，测试会话已撤销。临时Access身份和策略已删除，原3条策略与邮箱白名单恢复，审计方使用用户本人既有Access身份。整体严格验收 **NO-GO**；人工补验步骤见报告。
+
+---
+
+### 当前仓库独立实测审计（2026-11-27）
+
+* **关联提交 (Git Commit)**：审计 `14bb007e8eba8566264395aea20fe79d3685e13e` (Short: `14bb007`)；源码基线见证据:3。
+* **专项证据索引**：[实测证据](doc/validation/independent-audit-2026-11-27.json)、[隔离复现](doc/validation/independent-audit-2026-11-27.mjs)。下列“证据”行号指该 JSON。
+* **范围与方法**：本地源码/配置扫描、实际命令、隔离全栈/Chromium；业务源码未改。
+
+1. **架构**：Vue3.5/React18/Vite、Hono4.13/Drizzle0.45/Workers；Node22.18，CI24.14。D1/KV、可选R2/S3；Email Routing、Resend/Mailjet、Svix Webhook、D1 Outbox/Cron，无自建SMTP/IMAP。版本、两层目录及配置清单见证据:5、:24、:90、:137。
+2. **实测**：lint **Fail**：`Missing script: lint`；登录typecheck **Pass**；Worker **839/839**、登录 **29/29**、Node **330/330 Pass**。构建 **Pass**：React3.13s、Vue38.47s、Worker dry-run，警告未指定目标环境。全栈 **23/23**、浏览器 **33/33 Pass**，cleanup complete。i18n/密钥扫描通过；无行/分支覆盖率（证据:206）。
+3. **链路**：会话/RBAC → Email Routing/PostalMime → D1与加密原文/对象存储；API发送经配额/幂等任务转交供应商，Webhook更新状态；Cron重试，Vue Axios交互。逐入口文件及行号见证据:159。
+4. **发现矩阵**：P0未证实。**P1**：Webhook验签前无界读体，探针读完2MiB才401；旧迁移两次写失败仅告警、正常返回。**P2**：Resend无请求超时；i18next中危，未发现应用触发路径；CSP允许inline/eval；无D1/KV就绪探针。逐条源码与复现见证据:346、:385；依赖高危门槛通过，中危失败（:300）。
+5. **遗留/待确认**：655文件无待办注释/跳过声明；两处TODO为校验数据。真实外部收发、云Cron、长稳/容量、历史凭据轮换未核实（证据:367、:417）。上线前三项：①Webhook限体；②迁移失败中止/结构验收；③补超时/依赖、门禁/就绪及真实投递/回滚/轮换验收。
+
+* **治理与回归**：交付审计记录和无网络/数据库写入的复现；全栈临时D1/KV经finally清理（证据:417），本地通过不代表生产验收。
 
 ---
 

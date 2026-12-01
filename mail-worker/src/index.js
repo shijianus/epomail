@@ -41,7 +41,7 @@ const DEFAULT_SECURITY_HEADERS = {
 		"form-action 'self'",
 		"img-src 'self' data: blob: https:",
 		"style-src 'self' 'unsafe-inline'",
-		"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+		"script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
 		"frame-src 'self' https://challenges.cloudflare.com",
 		"font-src 'self' data: https:",
 		"connect-src 'self' https: wss:"
@@ -289,7 +289,22 @@ export default {
 			return withSecurityHeaders(await env.assets.fetch(loginReq), req);
 		}
 
-		return withSecurityHeaders(await env.assets.fetch(req), req);
+		const assetRes = await env.assets.fetch(req);
+		if (
+			(url.pathname.startsWith('/assets/') || url.pathname.startsWith('/login/assets/')) &&
+			!/\.html?$/i.test(url.pathname) &&
+			/\btext\/html\b/i.test(assetRes?.headers?.get('Content-Type') || '')
+		) {
+			return withSecurityHeaders(new Response('Asset Not Found', {
+				status: 404,
+				headers: {
+					'Content-Type': 'text/plain; charset=utf-8',
+					'Cache-Control': 'no-store'
+				}
+			}), req);
+		}
+
+		return withSecurityHeaders(assetRes, req);
 	},
 	email: email,
 	async scheduled(c, env, ctx) {

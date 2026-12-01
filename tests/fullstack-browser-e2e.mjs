@@ -84,8 +84,13 @@ async function sendReaderFixtures(page) {
 		const accounts = await request('account/list');
 		await request('email/send', {
 			...ordinary, accountId: (accounts.list ?? accounts)[0].accountId, receiveEmail: ['admin@example.com'],
-			text: 'Friday at nine', sendType: 0, attachments: [], idempotencyKey: 'reader-e2e-ordinary'
+			text: 'Friday at nine', sendType: 0, attachments: [{ filename: 'private.txt', type: 'text/plain',
+				content: 'data:text/plain;base64,' + btoa('private browser attachment') }, {
+				filename: 'preview.png', type: 'image/png',
+				content: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII='
+			}], idempotencyKey: 'reader-e2e-ordinary'
 		});
+		await request('setting/set', { r2Domain: 'https://public-objects.invalid' });
 	}, { notice: legacyNotice, ordinary: ordinaryMail });
 }
 
@@ -313,7 +318,23 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		executablePath: process.env.EPOMAIL_CHROMIUM_PATH || undefined
 	});
 	addCleanup(() => browser.close());
-	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+	const cspViolations = [];
+	async function watchCsp(browserContext) {
+		await browserContext.exposeBinding('recordCspViolation', (_, violation) => cspViolations.push(violation));
+		await browserContext.addInitScript(() => {
+			document.addEventListener('securitypolicyviolation', event => {
+				window.recordCspViolation({ directive: event.effectiveDirective, blocked: event.blockedURI });
+			});
+			document.addEventListener('load', event => {
+				if (event.target.tagName === 'SCRIPT' && event.target.src.endsWith('/theme-init.js')) {
+					window.themeBoot = { dark: document.documentElement.classList.contains('dark'),
+						color: document.getElementById('theme-color-meta').content };
+				}
+			}, true);
+		});
+	}
+	const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+	await watchCsp(context);
 	const page = await context.newPage();
 
 	const apiStatuses = [];
@@ -328,7 +349,12 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	page.on('pageerror', err => consoleErrors.push(String(err)));
 
 	// 1. Sign in through the real form.
-	await page.goto(`${base}/login/`, { waitUntil: 'domcontentloaded' });
+	const loginResponse = await page.goto(`${base}/login/`, { waitUntil: 'domcontentloaded' });
+	check('login CSP permits self and Turnstile without inline scripts or eval', () => {
+		const directive = loginResponse.headers()['content-security-policy'].split(';').map(item => item.trim())
+			.find(item => item.startsWith('script-src '));
+		assert.equal(directive, "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com");
+	});
 	await page.waitForSelector('input[type="email"]', { timeout: 30000 });
 	await page.fill('input[type="email"]', 'admin@example.com');
 	const recoveryHref = await page.locator('a[href*="/appeal/"]').first().getAttribute('href');
@@ -339,6 +365,16 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		assert.equal(url.searchParams.get('type'), 'password');
 		assert.equal(url.hash, '');
 	});
+	const recoveryLink = page.locator('a[href*="/appeal/"]').first();
+	await recoveryLink.focus();
+	await page.keyboard.press('Enter');
+	const recoveryDialog = page.getByRole('dialog');
+	await recoveryDialog.waitFor();
+	assert.ok(await recoveryDialog.evaluate(dialog => dialog.matches(':modal') && dialog.contains(document.activeElement)));
+	await page.keyboard.press('Escape');
+	await recoveryDialog.waitFor({ state: 'hidden' });
+	const returnedToRecovery = await recoveryLink.evaluate(link => document.activeElement === link);
+	check('keyboard recovery announces a modal and returns focus to login', () => assert.ok(returnedToRecovery));
 	await page.fill('input[type="password"]', password);
 	const listResponse = page
 		.waitForResponse(res => res.url().includes('/api/email/list'), { timeout: 90000 })
@@ -376,6 +412,12 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	check('mail app mounts after login', () => {
 		assert.match(page.url(), /#inbox/);
 	});
+	const themeBoot = await page.evaluate(() => ({ ...window.themeBoot, loadingStart: window.__EPO_LOADING_START__ }));
+	check('external theme script executes before the mail app mounts under CSP', () => {
+		assert.equal(typeof themeBoot?.dark, 'boolean');
+		assert.match(themeBoot.color, /^#[0-9A-F]{6}$/);
+		assert.equal(typeof themeBoot.loadingStart, 'number');
+	});
 	const listRes = await listResponse;
 	check('mailbox list request succeeded during first render', () => {
 		assert.ok(listRes, `no /api/email/list response observed (api calls: ${apiStatuses.map(r => `${r.status} ${r.url.split('/api/')[1]}`).join(', ')})`);
@@ -387,6 +429,58 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 			assert.match(page.url(), /#inbox/);
 		}
 	);
+
+	const searchInput = page.locator('header input[placeholder]:visible').first();
+	await searchInput.focus();
+	await page.keyboard.press('Tab');
+	const movedForward = await searchInput.evaluate(input => document.activeElement !== input);
+	await searchInput.focus();
+	await page.keyboard.press('Shift+Tab');
+	const movedBackward = await searchInput.evaluate(input => document.activeElement !== input);
+	check('mailbox search allows keyboard navigation in both directions', () => assert.ok(movedForward && movedBackward));
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.waitForSelector('.split-view-container.is-mobile');
+	const drawer = page.locator('#mail-sidebar');
+	const closedDrawerInert = await drawer.evaluate(el => el.inert);
+	const menuToggle = page.locator('.mobile-menu-btn');
+	await menuToggle.click();
+	const openDrawerInert = await drawer.evaluate(el => el.inert);
+	const backgroundInert = await page.locator('.main-container').evaluate(el => el.inert);
+	const blockedCompose = await page.locator('.compose-fab').evaluate(button => {
+		button.focus();
+		return document.activeElement !== button;
+	});
+	check('the covered compose button cannot take focus', () => assert.ok(blockedCompose));
+	const coversFooter = await page.locator('.custom-footer').evaluate(footer => footer.inert);
+	check('the covered footer is inert', () => assert.ok(coversFooter));
+	await drawer.locator('button:visible, a[href]:visible, [tabindex="0"]:visible').first().focus();
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(() => document.activeElement?.matches('.mobile-menu-btn') &&
+		document.querySelector('.mobile-menu-btn').getAttribute('aria-expanded') === 'false');
+	await menuToggle.click();
+	await page.locator('.overlay-show').click({ position: { x: 370, y: 150 } });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.waitForSelector('.split-view-container:not(.is-mobile)');
+	check('mobile drawer leaves the tab order when closed and reading layout follows resizing', () => {
+		assert.ok(closedDrawerInert);
+		assert.equal(openDrawerInert, false);
+		assert.equal(backgroundInert, true);
+	});
+	await page.getByRole('button', { name: 'Compose', exact: true }).click();
+	const composer = page.locator('.write-box:visible');
+	const recipient = composer.getByRole('textbox', { name: 'To', exact: true });
+	await recipient.focus();
+	const closeComposer = composer.getByRole('button', { name: 'Close', exact: true });
+	await closeComposer.focus();
+	await page.keyboard.press('Enter');
+	await composer.waitFor({ state: 'hidden' });
+	check('compose exposes the recipient and keyboard close action', () => assert.equal(page.url().includes('#inbox'), true));
+	const messageSubject = page.locator('button.email-subject-text').first();
+	await messageSubject.focus();
+	await page.keyboard.press('Enter');
+	await page.waitForURL(url => /#inbox\/.+/.test(url.hash));
+	check('a keyboard reader can open a message by its subject', () => assert.match(page.url(), /#inbox\//));
 
 	// 3. Security settings loads linked identities from the real API.
 	const identitiesResponse = page
@@ -435,6 +529,7 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	await sendReaderFixtures(page);
 	// The mobile app must authenticate and render real mail, not an error or login shell.
 	const phone = await browser.newContext({ locale: 'zh-CN', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+	await watchCsp(phone);
 	const mobile = await phone.newPage();
 	await mobile.goto(`${base}/login/`, { waitUntil: 'domcontentloaded' });
 	await mobile.locator('input[type="email"]').fill('admin@example.com');
@@ -492,6 +587,41 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		return route.abort();
 	});
 	await checkMailReadability(mobile, ordinaryMail.subject, 'ordinary mail');
+	// Model the loss of transient activation after an asynchronous object read.
+	await mobile.evaluate(() => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: false } }));
+	const attachmentLink = mobile.getByRole('button', { name: /private\.txt$/ });
+	const [objectResponse] = await Promise.all([
+		mobile.waitForResponse(res => new URL(res.url()).pathname.startsWith('/oss/attachments/') && res.request().resourceType() === 'fetch'),
+		attachmentLink.click()
+	]);
+	const [download] = await Promise.all([
+		mobile.waitForEvent('download'),
+		mobile.locator('a.att-download[download="private.txt"]').click()
+	]);
+	await mobile.evaluate(() => delete navigator.userActivation);
+	assert.equal(download.suggestedFilename(), 'private.txt');
+	assert.equal(await download.failure(), null);
+	const attachmentUrl = new URL(objectResponse.url());
+	const attachmentResponse = await fetch(attachmentUrl);
+	const attachmentBody = await attachmentResponse.text();
+	const unsignedResponse = await fetch(new URL(attachmentUrl.pathname, base));
+	check('a configured public object domain still uses signed private downloads', () => {
+		assert.equal(attachmentUrl.origin, base);
+		assert.match(attachmentUrl.pathname, /^\/oss\/attachments\//);
+		assert.ok(attachmentUrl.searchParams.get('sig'));
+		assert.equal(attachmentResponse.status, 200);
+		assert.equal(attachmentBody, 'private browser attachment');
+		assert.equal(unsignedResponse.status, 404);
+	});
+	const previewButton = mobile.getByRole('button', { name: /^预览 preview\.png$/ });
+	await previewButton.focus();
+	await mobile.keyboard.press('Enter');
+	const preview = mobile.locator('.el-image-viewer__img');
+	await preview.waitFor();
+	const imageWidth = await preview.evaluate(async img => { await img.decode(); return img.naturalWidth; });
+	check('keyboard preview opens the checked image bytes', () => assert.equal(imageWidth, 1));
+	await mobile.keyboard.press('Escape');
+	await preview.waitFor({ state: 'hidden' });
 	if (process.env.EPOMAIL_SCREENSHOT_DIR) {
 		const fs = await import('node:fs/promises');
 		const path = await import('node:path');
@@ -534,9 +664,46 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	await checkWelcomeEmblem(mobile, 'stored official notice');
 	await phone.close();
 
+	// Start with a real, cached Main view. Keep the server's default polling
+	// setting disabled throughout both sends and navigate solely through the UI.
+	await page.goto(`${base}/mail/u/0/#inbox`);
+	await page.locator('button.email-subject-text').first().waitFor();
+	const polling = await page.evaluate(async () => {
+		const { token } = JSON.parse(sessionStorage.getItem('epomail_tab_identity'));
+		const response = await fetch('/api/setting/query', { headers: { token } });
+		return (await response.json()).data.autoRefresh;
+	});
+	assert.equal(Number(polling), 0);
+	for (const fromSent of [true, false]) {
+		if (fromSent) await page.getByRole('button', { name: /^Sent/ }).first().click();
+		const subject = fromSent ? 'Receipt while Main is cached' : 'Receipt while Main is open';
+		await page.getByRole('button', { name: 'Compose', exact: true }).click();
+		await recipient.fill('admin@example.com');
+		await recipient.press('Enter');
+		await composer.getByRole('textbox', { name: 'Subject' }).fill(subject);
+		await composer.frameLocator('iframe').locator('body').fill('Local receipt walkthrough.');
+		const post = page.waitForResponse(r => new URL(r.url()).pathname === '/api/email/send' && r.request().method() === 'POST');
+		const counts = page.waitForResponse(r => new URL(r.url()).pathname === '/api/email/sidebarStats');
+		await composer.getByRole('button', { name: 'Send', exact: true }).click();
+		const result = await (await post).json();
+		assert.equal(result.data[0].deliveredAccountIds.length, 1);
+		await composer.waitFor({ state: 'hidden' });
+		assert.ok((await counts).ok());
+		if (fromSent) {
+			await page.getByRole('button', { name: subject, exact: true }).first().waitFor();
+			await page.getByRole('button', { name: /^Main/ }).first().click();
+		}
+		await page.getByRole('button', { name: subject, exact: true }).first().waitFor();
+		check(subject + ' with polling off', () => assert.match(page.url(), /#inbox/));
+		if (fromSent && process.env.EPOMAIL_SCREENSHOT_DIR) {
+			const path = await import('node:path');
+			await page.screenshot({ path: path.join(process.env.EPOMAIL_SCREENSHOT_DIR, 'inbox-after-local-delivery.png') });
+		}
+	}
+
 	// 5. Expired session is forced back to the login app.
 	await page.evaluate(() => localStorage.clear());
-	await page.goto(`${base}/mail/u/0/#inbox`, { waitUntil: 'domcontentloaded' });
+	await page.reload({ waitUntil: 'domcontentloaded' });
 	await page.waitForURL(/\/login\//, { timeout: 45000, waitUntil: 'commit' });
 	check('missing token redirects to /login/', () => {
 		assert.match(page.url(), /\/login\//);
@@ -547,6 +714,9 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 			!/favicon|net::ERR_|Failed to load resource|STATUS_BREAKPOINT|401 \(Unauthorized\)/i.test(text)
 		);
 		assert.deepEqual(serious, [], serious.join(' | '));
+	});
+	check('desktop and mobile login/mail flows have no CSP violations', () => {
+		assert.deepEqual(cspViolations, []);
 	});
 
 }

@@ -1,3 +1,182 @@
+### Worker S3 XML 与历史密钥门禁复核 (2026-12-01)
+
+* 关联提交 `b45d70a3fe8c313123544b37e37e6f83f5999845`。实际 AWS SDK 在本地 workerd 的混合 HTTP 200 XML 响应上报 DOMParser 缺失；锁定同版本 SDK 的无 DOM 解析器后，逐项错误被正确返回。7 项 S3 专项通过，真实供应商待验。
+* 仓库固定版本 Gitleaks 按发布规则扫描，在既有开发基线历史中报告 12 项。发布负责人须按 credential-retirement 流程处理；全历史门禁仍阻断。
+
+### 窄屏菜单键盘复核 (2026-12-01)
+
+* 关联提交 `583e16c399dd7edefbedc1c2f76b37e88ea0c7cc`。Chromium 在前一归档复现侧栏遮罩后的写信按钮仍能取得焦点。移动端现将该按钮和页脚设置为 inert，Escape 收起侧栏并将焦点还给菜单按钮。修正后本地全栈浏览器 47/47，iOS Safari 待真机验收。
+
+### Staging 推送前代码收口 (2026-11-30)
+
+* 共享 USER_S3 最后一个引用移除时允许即时重查。关联提交 `653c847bbe147d00297780ec5181c7205d5397b9`。
+* Worker 修复 `4230c234ef4449f0cd8f8ef435c30db37c8c2541`（`4230c23`）为并发删除增加有期限的 D1 认领，保留混合 S3 错误与失败任务。
+* UI 修复 `85d512d670fe996b1e1db00a04a9391c37b05230`（`85d512d`）按会话处理异步收件，支持签名文件在用户手势过期后再次点击原生下载。
+* [x] 本地重现重复删除，新增竞争处理、S3、附件和实际浏览器交互回归。六语保留注册告知的动态引用。
+* [ ] 最终摘要、构建与验收流水单独存于候选之外。受保护发布分支 push CI、真实供应商和物理 Safari 验收待执行。
+
+### 受控 Staging 候选修复 (2026-11-30)
+
+* **修复提交** `d2991c8b56fbbe67a7c5815dde66c63c682cf4f1`（`d2991c8`），基于已核实的两份本地提交和远端开发分支。
+* **环境** 本地隔离 Worker / D1 / KV、Chromium；S3 使用 SDK fixture。
+* [x] 私有附件续签、批次上限、失败重试和会话隔离；真实本地投递后的 Main 与侧栏刷新；S3 逐项错误、持久队列与五步探针；六语以及发布与回滚手册。
+* [x] Worker 929/929；前端等组合回归 93/93；构建与命名 production dry-run、Staging 配置；全栈 24/24、隐私 11 项、浏览器 45/45。
+* [ ] 远端同 SHA 三项 push CI、CI 制品的真实 Staging 验收和独立签署。详见 [验收记录](doc/STAGING-CANDIDATE-2026-11-30.md)。
+
+### Mailbox keyboard access, responsive layout and candidate runbook (2026-11-30)
+* Application commit `1bafd24301d8d803b9a005fca62ab64e8ecaa650` (`1bafd24`).
+* Isolated local Worker with D1 and KV. Verified the login modal, search Tab behavior, mobile drawer, reading-pane resize, keyboard opening of message subjects, and accessible compose controls.
+* Built both frontends and the Worker, verified the packaged JS and Wasm against the staging dry run, and passed 24 smoke and 42 browser checks on the repaired archive. The test harness removed temporary accounts and storage on shutdown.
+* [Audit findings and release plan](doc/MAIL-AUDIT-2026-11-30.md)
+
+### 加固 210k PBKDF2 全场景自动收敛（含 2FA）、清空 temp_login_ui 裸 json() 解析、拦截陈旧静态分包 HTML 回退并重发生产验收 (2026-11-29)
+*   **关联提交 (Git Commit)**: 部署源码 `45e75d6974fa2a18b64f87a3e355ee4d3f733a89` (Short: `45e75d6`)，分支 `fix/public-beta-audited-20261120`（叠加底层 Wasm 加速提交 `c16e336`）。
+*   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `c038defa-7278-4bda-bebf-59ae141d137e`；Version ID: `4e0cdcc2-0e77-4b1f-89f9-f3b594370609`（100% 流量）。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 线上根因完整实证闭环：生产 D1 共 124 活跃账号（121 个 `pbkdf2:100000`、3 个 `pbkdf2:210000`：`user_id=9, 133, 10000` 即 `audit-prod-a-7d81e4d30b59@epomail.bond`）；Observability 与 Zone GraphQL 证实故障时两次 `POST /api/login`（`17:47:22.709Z` `cpuMs=2060`、`17:47:30.428Z` `cpuMs=10`）均因纯 JS 210k PBKDF2 触发 Worker `exceededCpu` 返回 HTTP 503 `text/html`（WAF 拦截数为 0，非路由落空），旧前端未校验 `Content-Type` 直接 `res.json()` 抛出 `Link error: Unexpected token '<'`。
+    - [x] Wasm PBKDF2 兼容与全场景自动收敛迁移：通过预编译 `pbkdf2-sha256.wasm` 在 Cloudflare Edge 原生 100k 上限之外提供无损 210k 验证，并将 `lazyMigratePassword` 前移至密码验证通过点（先于 MFA 二次挑战提前返回且保持 `auth_version` 不变），使全部 3 个 `210k` 存量账号（无论是否启用 2FA）首次密码校验通过即自动重盐收敛至 `pbkdf2:100000`。
+    - [x] 登录子应用零裸 `.json()` 与非 2xx 兜底闭环：将 `temp_login_ui` 剩余全部接口读取（`App`、`AuthForm` OAuth exchange/bind/userInfo、`RegisterForm`、`useRegistrationLegal`）统一接入 `parseAuthJsonResponse`，扩充 `resolveNon200JsonFallbackReason` 覆盖 401/403/404/5xx 非业务响应，六语言友好提示彻底阻断 `Unexpected token '<'`；同时在 Hono CORS 白名单放行 `Accept-Language`。
+    - [x] 静态分包防 HTML 回退与 CSP 放行：对缺失的 `/assets/*` 与 `/login/assets/*` 指纹资源返回 HTTP 404 `text/plain`（消除 `single-page-application` 回退 `200 text/html`）；Worker 默认 CSP `script-src` 显式放行 `https://static.cloudflareinsights.com`（严守无 `unsafe-inline`/`unsafe-eval`）。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建核验：`temp_login_ui` 构建通过 (3.13s)，`mail-vue` 构建通过 (16.47s)，Worker production dry-run 通过。
+    - [x] 自动化测试套件：`temp_login_ui` typecheck + 单测 36/36、`oauth-bind-login-ui-e2e.mjs` 17/17、`test-pbkdf2-cloud-compat.mjs` 43/43、Node 打包/栈/PBKDF2 33/33、Worker `test:unit` 10 文件 159/159 + 认证专项 74/74、`fullstack-smoke.mjs` 24/24、`fullstack-browser-e2e.mjs` 37/37 全绿；i18n 四门禁与 secret scan 零异常。
+    - [x] 浏览器与生产全真栈实测：`/api/version` HTTP 200 匹配 `45e75d6` 与 `4e0cdcc2`；缺失旧分包 `/login/assets/index-DX-nxn_D.js` 返回 HTTP 404 `text/plain`；`user_id=10000` 线上实测完整 210k 派生耗时 `cpuMs=141` 返回 `application/json` 且清空探测计数；同构 `user_lv1` 临时 `210k` 账号实测 API 登录（HTTP 200 JSON，`cpuMs=179`）与真实 Chromium `/login/ -> /mail/u/0/#inbox` 登录（HTTP 200 JSON，`cpuMs=258`）均自动迁移至 `pbkdf2:100000`，Console error = 0、CSP violation = 0、pageerror = 0。
+    - [x] 零假数据残留：临时验证用户 `998212` 经 `finally` 跨全表与 KV 物理删除，生产库精确保持 124 活跃用户 / 125 活跃邮箱；按用户请求刷新独立审计账号 `audit-prod-a-7d81e4d30b59@epomail.bond`（`user_id=10000`）临时密码（仅会话交付、未入库），实测该账号直连登录返回 HTTP 200 `application/json` 后立即注销自动化会话并重新置回 `pbkdf2:210000` 初始态供独立浏览器复测。
+
+### 修复 210k PBKDF2 登录 CPU 超限 (503 HTML)、加固登录非 JSON 响应解析与放行 Cloudflare Insights CSP (2026-11-29)
+*   **关联提交 (Git Commit)**: 部署源码 `c16e3360f1df876c92aff446194673cc6c98b72e` (Short: `c16e336`)，分支 `fix/public-beta-audited-20261120`。
+*   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `430ac923-b336-438c-8e99-5b3f15faf00c`；Version ID: `88b92910-24e3-4e50-b31f-f3edeaeec4fb`（100% 流量）。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 线上根因实证：D1 全库 124 活跃用户中 121 个为 `pbkdf2:100000`、3 个为 `pbkdf2:210000`（`user_id=9, 133, 10000` 即 `audit-prod-a-7d81e4d30b59@epomail.bond`）；Observability 确认两次 `POST /api/login`（`2026-11-29T17:47:22.709Z` `cpuTimeMs=2060` 与 `17:47:30.428Z` `cpuTimeMs=10`）均触发 Worker `exceededCpu` 返回 HTTP 503 HTML（WAF 事件为 0，非路由落空），且 Cloudflare Edge 对 `WebCrypto` 与 `node:crypto.pbkdf2` 均硬限制 `<=100000`。
+    - [x] Wasm 加速与存量自动收敛迁移：新增预编译 8,096-byte `pbkdf2-sha256.wasm`（原生 `i32.rotr` 硬件指令 + 65,536 轮协作切片），将线上 210k 登录总 CPU 从 `2,060ms` 降至 `173–217ms`；在 `wrangler.toml` 固化 `PBKDF2_WRITER_ITERATIONS="100000"`，并使 `>100k` 账号密码验证通过后自动重盐迁移至 `pbkdf2:100000`（保持 `auth_version` 不变）。
+    - [x] 登录前端非 JSON 响应防御：新增 `temp_login_ui/src/app/http-response.ts` 校验 `Content-Type` 与安全 JSON 解析，补齐六语言友好错误词条（`serviceUnavailable`/`rateLimited`/`accessBlocked`/`unexpectedServerResponse`/`networkUnavailable`），彻底杜绝裸露 `Unexpected token '<'`。
+    - [x] CSP 放行 Cloudflare Web Analytics：因当前 API Token 无 Account RUM 写权限（HTTP 403 code 10000 / 405），在 Worker 默认 CSP `script-src` 显式放行 `https://static.cloudflareinsights.com`（保持无 `unsafe-inline`/`unsafe-eval`）。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建与打包核验：`temp_login_ui` 构建通过 (2.54s)，`mail-vue` 构建通过 (14.41s)，Worker dry-run 与 `candidate-package.test.mjs` 通过。
+    - [x] 自动化测试套件：`temp_login_ui` typecheck + 单测 36/36、`test-pbkdf2-cloud-compat.mjs` 43/43、`pbkdf2-cooperative.test.mjs` 7/7、Worker 核心单测 10 文件 157/157、`oauth-bind-login-ui-e2e.mjs` 15/15、`fullstack-smoke.mjs` 24/24、`fullstack-browser-e2e.mjs` 37/37 全绿；i18n 四件套与 secret scan 零异常。
+    - [x] 生产真栈与浏览器实测：`/api/version` HTTP 200 匹配 `c16e336`；`user_id=10000` 完整 210k 派生返回 JSON（173ms CPU）且重置限流计数为 0；临时 `210k` 账号 API 与 Chromium 真实登录 `/login/ -> /mail/u/0/#inbox` 均返回 HTTP 200 `application/json`（182ms / 217ms CPU）并自动迁移至 `pbkdf2:100000`，登录页与收件箱 Console error = 0、CSP violation = 0。
+    - [x] 零假数据残留：临时验证用户 `998210` 在 `finally` 物理清理完毕，生产库精确保持 124 用户 / 125 邮箱 / 207 邮件 / 2 附件，`user_id=10000` 原密码与状态零改动。
+
+### Production init_secret 轮换、迁移锁验收与独立审计交接 (2026-11-28)
+*   **验收归档提交 (Acceptance Commit)**: `fbd081116bc5153bd9a34e263095362c7de79b7c` (Short: `fbd0811`)，仅报告及脱敏证据；生产应用仍为本条列出的部署源码。
+*   **关联提交 (Git Commit)**: 部署源码 `8032f74086d027c06bf500e4b50b2a74e4cd31e1` (Short: `8032f74`)，分支 `fix/public-beta-audited-20261120`；本轮应用源码无改动。
+*   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `249e9c69-e39a-4579-8829-0020f80e0147`；Version ID: `7eab9386-cfb9-4e10-8edf-594e549a84a2`，100% 流量。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 用户明确授权后生成 48 随机字节，仅 stdin 注入 production init_secret；0600 临时文件和含凭据风险的原始日志已删除。
+    - [x] 已执行 deploy:prod；Secret put 和 deploy CLI 均在成功后挂起，凭控制面/主站实证确认完成再终止，未伪记自然退出 0。
+    - [x] 6,339,148-byte D1 私密备份完整性检查 ok，记录 Time Travel bookmark；D1/KV、三个域名及其他 Secret 名称集合保持一致。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 当前源码本地构建/Worker dry-run通过，专项66/66、全栈24/24、浏览器37/37、隐私11项、i18n三件套与secret scan通过。
+    - [x] /api/init 两次200（32.400s、25.640s），并发409；锁1→0；28关键表、15索引、6标准角色齐全。
+    - [x] 最终124用户/125邮箱/205邮件/2附件元数据；逐行检查身份、归属、正文及附件字段0删除/0改写。
+    - [x] 真实站内幂等、附件字节一致、裸访问404、跨账号签发404、桌面/移动登录阅读下载与会话撤销链路通过。
+    - [x] 两轮共4临时账号在finally物理清理，每账号34表残留0，相关KV与对象不存在；保留此前基线审计账号。
+    - [x] Tail 95事件、3次自然Cron成功；保留首次exceededCpu/503及静态资源canceled的原始事实，现行策略复测未再见CPU超限。
+    - [ ] 全链路无缺陷签收未通过：Cloudflare分析脚本CSP冲突；现存3个210k哈希账号有CPU风险；外部入站待实收；外发禁用且Resend只读校验400。
+*   **交接与证据**: `doc/PRODUCTION-INIT-ROTATION-2026-11-28.md`；`doc/validation/production-rotation-2026-11-28/`（脱敏JSON、截图及SHA-256清单）。
+
+### Production 正式发布、平滑迁移与真实云端验收 (2026-11-27)
+*   **验收归档提交 (Acceptance Commit)**: `314afd1e389ad9ba85fd28afe064020645fa0eca` (Short: `314afd1`)，仅报告及脱敏证据，未作为应用版本部署。
+*   **关联提交 (Git Commit)**: 部署源码 `75197a0b7f8b56939e9b99fffe940ec416bfb8c5` (Short: `75197a0`)，分支 `fix/public-beta-audited-20261120`；发布前工作区干净，已推送。
+*   **部署环境 (Deployment)**: `生产 Cloudflare / https://mail.epocanvas.com`；Deployment ID: `d68c8695-dbfe-491e-bcdc-d39c215f55d3`；Version ID: `f6a02306-836f-4cb4-9ec1-08ba85535eea`，100% 流量。记录日期为 UTC−08:00；真实云端窗口为 2026-11-28 UTC。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 用户授权后仅轮换 init_secret，48 随机字节、stdin 注入，临时文件 0600、值未打印；验收后该文件及原始操作日志删除。
+    - [x] D1 导出备份保存在本机私密文件并验证完整性；既有 D1/KV 绑定及三个自定义域名保持有效，未删库或替换资源。
+    - [x] 执行显式 deploy:prod 并附目标 SHA tag，退出 0 / 112.876s；主域名 /api/version HTTP200 且 SHA、Version ID 一致。
+    - [x] 保存旧版本 `1aaa552b-fd34-4653-8ed6-3db0d2efb806`；推荐回滚至仅轮换 init secret 后的旧代码版本 `c3483827-2934-4d5d-8a3c-88c99532af85`，命令见报告；本轮未执行回滚。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 同 SHA 真实 CI：Quality Gates、Security Audit、Offline Secret Scanning 全绿；Node24.14，Worker919/919、全栈24/24、隐私11项、浏览器37/37；CI结果与下述云端实测分开记录。
+    - [x] 真实 /api/init 200 / 29.134s，重复 200 / 27.110s；观察到迁移锁1→0，28关键表/15关键索引/6标准角色完整，默认visitor保留。
+    - [x] 存量123用户、123邮箱、201邮件的已核对身份/归属/正文摘要无删除、无改写；新增记录限于用户授权保留的审计A及其测试邮件、附件。
+    - [x] 首页/登录/API均200，script-src无unsafe-inline/unsafe-eval；style-src保留unsafe-inline为既定Vue/邮件渲染折中。
+    - [x] Webhook单次边界401/413；真实KV私有附件签名下载200且字节一致，已存在对象裸读404，B越权签发HTTP404/JSON404；站内邮件幂等仅收1封。
+    - [x] wrangler tail成功观察324s，44事件均ok、1次自然Cron，0未捕获异常/0error、4条预期拒绝warning；最终迁移锁0。
+    - [x] B在finally清理后D1用户/邮箱/邮件/附件/会话残留0；A自动化会话及缓存撤销，按用户指令保留普通账号、两域邮箱及私有附件供独立审计，密码不入库。
+    - [x] 归档检查：i18n三项、工作区secret scan、暂存区离线扫描（gitleaks可用）、文件名/公开配置与diff检查均通过；26份证据哈希核对一致，已知私密值/JWT/签名查询参数扫描零命中，tail及验收脚本进程已结束。
+    - [ ] 完整签收未通过：真实浏览器登录Console/CSP为1/1、登录至收件箱Console为2，均为Cloudflare自动注入分析脚本被CSP阻止；RUM配置API403/code10000，待仅对该主机停用自动注入并复测。
+    - [ ] 外部入站待人工向A的bond/cyou地址发信；两域MX与Email Routing ready。应用收发启用，外部出站开关仍false，真实外发探测403/outbound_disabled；Resend两域只读检查400/invalid credential，Mailjet未配置。R2/S3未配置，不能声明完成桶权限实测。
+*   **证据与交接**: `doc/PRODUCTION-GO-LIVE-2026-11-27.md`；脱敏证据 `doc/validation/production-cloud-2026-11-27/`。本次归档不修改应用代码、不再次部署；需人工完成项均明确标注。
+
+### 上线前收尾：清理 Staging 验收账号、补齐角色与附件 HTTP 404 (2026-11-27)
+*   **关联提交 (Git Commit)**: `0dea80d807cd223a9065a5bc71a556da08a69288` (Short: `0dea80d`)
+*   **基准提交 (Baseline)**: `7d91e799a7e09a9ac5f4f35860fcd1065d785a41` (Short: `7d91e79`)，开始时工作区干净。
+*   **环境 (Environment)**: 真实 Staging D1/KV 清理；Production 仅按本轮明确授权 SELECT role 表，未修改生产数据；代码回归在本地隔离环境完成。本轮未部署，生产部署等待用户确认。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 物理删除 `audit-a-d4973a0347ec@epomail-staging.epocanvas.workers.dev`（user_id=91076/account_id=62）、4 封邮件、2 条附件元数据及相关记录；33 张相关 D1 表残留均 0，KV 私有附件不存在，临时密码文件删除。真实管理 API HTTP 200，清理及核验 77.487 秒。
+    - [x] `/init` 以实际标准 role_code 完整性决定补齐，不被历史 marker 跳过；保留已有角色 ID、权限、配额及默认角色。新增角色和权限在同一 D1 batch 提交，失败回滚后可重试。
+    - [x] Production 只读核查 HTTP 200 / 6.148 秒，六种标准角色齐全，缺失 0，`changed_db=false`；当前默认 `visitor`，未改动。
+    - [x] 单对象签发的四条拒绝路径均返回 HTTP 404 / JSON code 404；Axios 已兼容结构化非 2xx 错误及 noMsg 静默拒绝，无需修改拦截器。
+    - [x] 说明 `style-src` 保留 `unsafe-inline` 为 Vue 动态样式/邮件渲染的既定折中；`script-src` 不含 `unsafe-inline` 或 `unsafe-eval`。旧交接报告已标注账号失效。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] Node 24.14：迁移/初始化/附件 Worker 单测 53/53（77.53 秒），Axios/附件前端 5/5；覆盖历史 marker、六种缺失角色、单/双库、权限失败回滚、重复初始化及 HTTP 404/401 行为。
+    - [x] Staging 离线 dry-run 通过（无上传）；登录页构建 3.09 秒、Vue 构建 18.04 秒，无构建警告。本地全栈 24/24，浏览器 37/37，零 CSP 违规/未捕获异常，测试数据与进程 finally 清理完成。
+    - [x] i18n 三项检查、工作区与提交前密钥扫描、文件名/公开配置检查及 diff 检查通过。预查复合 SELECT 触发 D1 HTTP 400 后改逐表查询成功；前端并行测试端口告警在串行复跑中消除。
+*   **证据**: `doc/validation/prelaunch-closeout-2026-11-27/`；包含 Staging 清理、Production 只读角色快照和本地验证摘要。本地回归不计为云端修复实测；上轮外部收发、Email Routing、R2/S3 配置阻塞仍未解除。
+
+### Staging 真实云端部署与验收 (2026-11-27)
+*   **验收归档提交 (Acceptance Commit)**: `3e9299a683682427f05fe522f054df7be7c7556f` (Short: `3e9299a`)
+*   **关联提交 (Git Commit)**: 被测源码 `d35a74277c2263b69e409ef404e0eb5f54226b45` (Short: `d35a742`)
+*   **部署环境 (Deployment)**: `真实 Cloudflare Staging / epomail-staging`；Deployment ID: `7879ec27-42f8-42f8-a317-1badbc2e354a`；Version ID: `323e1f5e-7d00-42ad-9d30-0708cd5f14b0`。无生产部署或生产资源操作。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 核对干净工作区与目标HEAD，快进推送指定分支；同SHA三个push CI全绿后执行显式deploy:staging并附源码tag。
+    - [x] 归档真实D1/KV/Worker、Webhook、附件、浏览器与Cron证据；完整交接包见 `doc/STAGING-CLOUD-ACCEPTANCE-2026-11-27.md`，专项发现见 `REPORTS.md`。
+    - [x] 保持既有Access邮箱白名单；临时Service Auth测试身份与策略测试后撤销并核验原策略恢复。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] Node24.14部署构建：登录页3.18s、mail-vue19.78s；Wrangler4.90部署98.623s、退出0。
+    - [x] 真实CI：Quality Gates1834s、Security Audit400s、Offline Secret Scanning Gate23s通过。Worker912/912、全栈24/24、浏览器37/37；15分钟负载7200请求、两轮容量各1920请求通过；这些结果仅记为CI证据。
+    - [x] 云端迁移：三路200/409/409，重复200，28张关键表和15索引齐全，最终锁0。
+    - [x] 云端Webhook：缺签名401、超512KiB为413、130次无效签名含11次429，跨窗口恢复401，临时限流计数清理。
+    - [x] 云端附件：A签名下载200且SHA-256一致，三个裸路径404、B裸读404，站内发送幂等只收1封。
+    - [x] 云端浏览器：登录与收件箱200，Console error/CSP违规/未捕获异常均0；3次自然Cron outcome=ok，tail观察129事件、0未捕获异常/0error。
+    - [x] 清理：B物理删除，D1用户/账号/邮件/附件/会话均0；A本轮会话撤销，按用户要求保留独立复测账号与私有附件，验收后须物理删除。
+    - [ ] 严格验收未通过：style-src仍含unsafe-inline；B签发接口HTTP200/JSON404；存量user_base缺失。无外发通道、Email Routing、R2/S3配置，外部能力标记BLOCKED并附人工步骤。
+
+### 上线前稳定性、迁移与依赖修复 (2026-11-27)
+*   **关联提交 (Git Commit)**: `b9ae2b93e5a9837dba5d4407b213e0a3df7a8d98` (Short: `b9ae2b9`)
+*   **基准提交 (Baseline)**: `16443181c9b4c301cb3f1a298e34b23e9125c62b` (Short: `1644318`)
+*   **部署环境 (Deployment)**: `本地隔离全真栈 / Chromium / production 离线 dry-run`；未执行远端部署。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] 外部请求：Resend 15s、Turnstile/内置 OAuth 每请求 10s、S3 15s SDK requestTimeout + 操作级 AbortSignal；S3 包含重试与 GetObject 流式读体，Resend 保留幂等键与原有 UNKNOWN 对账语义。
+    - [x] AI：模型列表 4s、元数据 3.5s、推理 5s 超时覆盖读体；移除响应头返回即清定时器的缺陷，成功推理也等待读体完成。
+    - [x] 迁移：清理 init.js 旧迁移吞错，PRAGMA 逐列检查，部分 ALTER 可续跑；权限种子仅忽略 perm_id 冲突，unread 加列/回填保持事务原子性；OAuth/邮箱重复值阻断唯一索引迁移并保留数据。
+    - [x] 初始化：D1 owner 锁覆盖跨 isolate GET/POST /init 并发，竞争请求 409；finally 释放锁；验收关键表列、索引列顺序、唯一性与 NOCASE，验收后才刷新配置；会话表迁移强制复核缓存。
+    - [x] 依赖：i18next 25.4.2 → 26.3.4，修复 CVE-2026-63402 / GHSA-6jcc-5g8w-32mx；package.json 与 pnpm-lock.yaml 同步。
+    - [x] 运维文档：`doc/PRELAUNCH-STABILITY.md` 记录时限、重复数据处理及异常终止后锁恢复。锁不自动过期，避免慢迁移被并发接管；仅确认先前实例结束后按 owner 人工清锁。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建：最终 production dry-run 内 React 登录页 3.52s、Vue 22.48s，零警告零报错；Worker dry-run 通过，未上传。
+    - [x] Worker 全量：`pnpm --dir mail-worker test`，67/67 文件、912/912 测试通过，781.11s；零跳过。
+    - [x] 新增 57 项：`external-timeouts.spec.js` 24 项、`migration-safety.spec.js` 32 项、`i18n-request-isolation.spec.js` 公告复现 1 项；实际 SDK + 原生 AbortSignal 验证等待响应头/读体中止、失败传播、D1 互斥/归属释放、单/双库、部分迁移、INSERT/UPDATE 故障与约束验收。
+    - [x] Node 全量：`node --test --test-concurrency=2 tests/*.test.mjs tests/helpers/*.test.mjs tests/test-i18n-gates.mjs` 344/344。首次默认并行受本机构建负载影响触发旧 Windows 进程清理模拟超时；限制并发后完整复跑全过，未修改断言。
+    - [x] 登录：typecheck 通过；29/29 单测；`oauth-bind-login-ui-e2e.mjs` 13/13。
+    - [x] 全真栈 API：`fullstack-smoke.mjs` 24/24，新增真实并发冷启动 200/409 验证，重复初始化与站长登录/收发/附件隔离通过。
+    - [x] 浏览器：`fullstack-browser-e2e.mjs` 37/37，桌面/移动端、CSP、私有附件签名与邮件可读性通过；草稿及受限文书浏览器补充 2/2。一次与生产构建同时运行导致连接中断，构建结束后单独完整复跑通过。
+    - [x] i18n：symmetry/audit/hardcoded/auth-locale 全过，六语对称、零缺失引用、零未包裹界面硬编码；未新增词条。
+    - [x] 依赖审计：官方 npm registry 的 `audit --prod` 零漏洞；包含开发依赖的 audit 仍有既有 16 项（2 critical / 9 high / 4 moderate / 1 low），升级前 17 项；i18next 公告消除，未扩大到 Vitest/Workers/Wrangler 工具链升级。
+    - [x] 零假数据残留：新增夹具 finally 物理删除，网络替身/内建对象 finally 恢复；全真栈临时 D1/KV、凭据和进程均已清理，API/浏览器报告 cleanup complete；无剩余任务 workerd/Vitest 进程。
+    - [x] 安全门禁：工作区扫描与提交前离线扫描零发现，staged 文件名/公开配置检查通过；git diff --check 通过。
+
+### 上线前安全与防呆修复 (2026-11-27)
+*   **关联提交 (Git Commit)**: `b00e1027db7cd1a4c658c668660a47527be7e161` (Short: `b00e102`)
+*   **基准提交 (Baseline)**: `0eec64d43e0a03b3a6e82822caf9745665c44fc7` (Short: `0eec64d`)
+*   **部署环境 (Deployment)**: `本地隔离全真栈 / Chromium / production 与 staging 离线 dry-run`；未执行远端部署。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**:
+    - [x] CSP：script-src 移除 unsafe-eval 与 unsafe-inline；主题初始化、加载动画兜底改为同源外链，保留 Turnstile 官方脚本。
+    - [x] Webhook：缺失/空白签名头在读体前 401；按 Cloudflare 客户端 IP 每 60 秒最多 120 次，超限 429，计数不可用 503；按流式实际字节限制 512 KiB，超限 413；保留 HMAC、±300s 时间窗及幂等事件处理。
+    - [x] 附件：r2Domain 不再绕过签名接口；签名失败不回退公开直链；后端拒绝无所有者能力链接，兼容旧签名读取路由；单个链接 300s、批量 3600s 有效期保持原规则。
+    - [x] 部署：deploy 默认报错，显式 deploy:staging / deploy:prod；生产配置迁至 env.production，保留 epomail 名称及 D1/KV；原生无 --env 部署因缺少默认入口/静态资源而失败；CI、候选打包、预检及本地 start 同步适配。
+    - [x] 兼容与运维说明：`doc/PRELAUNCH-SECURITY.md`、`mail-worker/DEPLOY-SECRETS.md`；私有附件桶必须关闭匿名直读及公开 CDN 入口，Worker 无法保护绕过它的公开桶。
+*   **自动化测试与核验清单 (Verification Checklist)**:
+    - [x] 本地构建：React 登录页 3.12s、Vue 18.10s；最终构建零警告、零报错；production Worker dry-run 通过。
+    - [x] Staging 候选 dry-run 通过，预编译 Worker 输出与输入逐字节相同；默认 npm deploy 与原生无 --env deploy 均实测失败，未上传。
+    - [x] Worker 全量：`pnpm --dir mail-worker test`，65/65 文件、855/855 测试通过，耗时 759.99s；新增 Webhook 14 项覆盖缺头零读体、流式取消、实际字节/UTF-8、512 KiB 边界、伪造长度、限流/存储故障、验签/时间窗与双路由。
+    - [x] 登录：typecheck 通过；`pnpm --dir temp_login_ui test` 29/29；`node tests/oauth-bind-login-ui-e2e.mjs` 13/13。
+    - [x] Node：`node --test tests/*.test.mjs tests/helpers/*.test.mjs tests/test-i18n-gates.mjs` 344/344，零跳过；覆盖主题、私有附件前端成功/失败、默认部署阻断、候选配置及生产资源隔离。
+    - [x] 全真栈：`node tests/fullstack-smoke.mjs` 23/23；实际冷启动、角色初始化、登录、收发/幂等、附件读取与用户隔离通过。
+    - [x] 浏览器：`node tests/fullstack-browser-e2e.mjs` 37/37；桌面/移动登录和邮箱零 CSP 违规，外链主题与加载脚本实际执行，配置公开域名后附件签名下载 200、无签名 404。
+    - [x] 附加浏览器：`tests/compose-draft-browser.mjs`、`tests/restricted-notice-browser.mjs` 2/2；草稿/附件 IndexedDB 与受限文书窄屏回归通过。
+    - [x] 静态门禁：i18n-symmetry / i18n-audit / i18n-hardcoded / i18n-auth-locale 全过；六语对称，无新增词条；工作区与提交前密钥扫描均零发现；git diff --check 通过。
+    - [x] 零假数据残留：新增用例 finally 清理/恢复；全真栈与浏览器隔离 D1/KV、临时凭据和进程在 finally 物理删除，均报告 cleanup complete。
+
 ### 容量重验与派发授权（2026-11-21）
 
 - [x] 保留 f79e4a8 两轮容量的 1131/871 实测，按既有逐轮 960 门槛判第二轮失败。

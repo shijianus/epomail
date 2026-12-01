@@ -29,6 +29,11 @@ import { useRegistrationLegal } from "../../use-registration-legal";
 import { RegistrationNotice } from "./RegistrationNotice";
 import { persistLoginSession } from '../../session';
 import {
+  parseAuthJsonResponse,
+  resolveAuthFailureMessage,
+  resolveNon200JsonFallbackReason,
+} from "../../http-response.ts";
+import {
   buildOAuthBindPayload,
   classifyBindPolicyError,
   classifyBindResponse,
@@ -557,6 +562,17 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
   const [stayInOrbit, setStayInOrbit] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
+  const recoveryDialog = useRef<HTMLDialogElement>(null);
+  const recoveryTrigger = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!showForgotModal) return;
+    const dialog = recoveryDialog.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      recoveryTrigger.current?.focus();
+    };
+  }, [showForgotModal]);
   const [bindContext, setBindContext] = useState<OAuthBindContext | null>(null);
   const [bindCode, setBindCode] = useState("");
 
@@ -673,13 +689,22 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       setStatus("warping");
       fetch('/api/oauth/exchange', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
         body: JSON.stringify({ code: oauthCode })
       })
-        .then(r => r.json())
-        .then(async res => {
+        .then(async (r) => {
+          const parsedExchange = await parseAuthJsonResponse(r);
+          if (!parsedExchange.ok) {
+            setStatus("idle");
+            setErrorMsg(resolveAuthFailureMessage(parsedExchange.reason, t));
+            return;
+          }
+          const res = parsedExchange.data;
           if (!res || res.code !== 200 || !res.data) {
-            throw new Error('OAuth exchange failed');
+            const fallbackReason = resolveNon200JsonFallbackReason(parsedExchange.status, res?.message || res?.msg, res?.errorCode, res?.code);
+            setStatus("idle");
+            setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : tr('opFailed'));
+            return;
           }
           if (res.data.isRestricted && res.data.restrictedToken) {
             try {
@@ -697,13 +722,24 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
             return;
           }
           if (!res.data.token) {
-            throw new Error('OAuth exchange failed');
+            setStatus("idle");
+            setErrorMsg(tr('opFailed'));
+            return;
           }
-          const userRes = await fetch('/api/user/info', {
-            headers: { token: res.data.token }
-          }).then(r => r.json());
+          const rawUserRes = await fetch('/api/user/info', {
+            headers: { token: res.data.token, 'Accept-Language': lang }
+          });
+          const parsedUser = await parseAuthJsonResponse(rawUserRes);
+          if (!parsedUser.ok) {
+            setStatus("idle");
+            setErrorMsg(resolveAuthFailureMessage(parsedUser.reason, t));
+            return;
+          }
+          const userRes = parsedUser.data;
           if (!userRes || userRes.code !== 200) {
-            throw new Error('OAuth session lookup failed');
+            setStatus("idle");
+            setErrorMsg(tr('opFailed'));
+            return;
           }
           const targetU = storeSession(res.data.token, userRes.data || {});
 
@@ -719,7 +755,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         })
         .catch(() => {
           setStatus("idle");
-          setErrorMsg(tr('opFailed'));
+          setErrorMsg(resolveAuthFailureMessage('network_error', t));
         });
     } else if (oauthErr) {
       window.history.replaceState({}, '', window.location.pathname);
@@ -744,15 +780,23 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       try {
         sessionStorage.setItem('epo_oauth_state', clientState);
       } catch (_) {}
-      const res = await fetch(`/api/oauth/authorize/${provider.key}?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(clientState)}`);
-      const data = await res.json().catch(() => null);
-      if (data && data.code === 200 && data.data?.url) {
+      const res = await fetch(`/api/oauth/authorize/${provider.key}?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(clientState)}`, {
+        headers: { 'Accept-Language': lang }
+      });
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        return;
+      }
+      const data = parsed.data;
+      if (data.code === 200 && data.data?.url) {
         window.location.href = data.data.url;
       } else {
-        setErrorMsg((data && data.message) || tr('oauthComingSoon'));
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, data.message || data.msg, data.errorCode, data.code);
+        setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : ((data.message || data.msg) || tr('oauthComingSoon')));
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || tr('oauthComingSoon'));
+    } catch {
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
     }
   };
 
@@ -1092,11 +1136,24 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
 
     fetch('/api/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
       body: JSON.stringify({ email, password, secPayload, deviceTag, trustedDeviceToken })
     })
     .then(async (res) => {
-      const data = await res.json();
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 20;
+        canvasRef.current?.burst({
+          strength: 3,
+          color: "#eab308",
+        });
+        return;
+      }
+
+      const data = parsed.data;
       if (data.code === 200) {
         // Check if 2FA is required
         if (data.data?.mfaRequired || data.mfaRequired) {
@@ -1108,7 +1165,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         saveLoginSessionAndRedirect(data, false);
       } else {
         setStatus("idle");
-        const mappedError = mapErrorMessage(data.message || data.msg);
+        const rawErrMsg = data.message || data.msg;
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode, data.code);
+        const mappedError = fallbackReason
+          ? resolveAuthFailureMessage(fallbackReason, t)
+          : (rawErrMsg ? mapErrorMessage(rawErrMsg) : tr('invalidCredentials'));
         setErrorMsg(mappedError || tr('invalidCredentials'));
 
         cameraState.authErrorOpacity = 1;
@@ -1120,9 +1181,15 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         });
       }
     })
-    .catch((err) => {
+    .catch(() => {
       setStatus("idle");
-      setErrorMsg((t('linkErrorPrefix')) + (err.message || err));
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
+      cameraState.authErrorOpacity = 1;
+      cameraState.shakeIntensity = 20;
+      canvasRef.current?.burst({
+        strength: 3,
+        color: "#eab308",
+      });
     });
   };
 
@@ -1316,9 +1383,23 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
         body: JSON.stringify(buildOAuthBindPayload(bindContext, { email: cleanEmail, code: bindCode }, acceptance))
       });
-      data = await res.json().catch(() => null);
+      const parsedBind = await parseAuthJsonResponse(res);
+      if (!parsedBind.ok) {
+        setStatus('idle');
+        setErrorMsg(resolveAuthFailureMessage(parsedBind.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 20;
+        canvasRef.current?.burst({ strength: 3, color: '#eab308' });
+        return;
+      }
+      data = parsedBind.data;
     } catch (_) {
-      data = null;
+      setStatus('idle');
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
+      cameraState.authErrorOpacity = 1;
+      cameraState.shakeIntensity = 20;
+      canvasRef.current?.burst({ strength: 3, color: '#eab308' });
+      return;
     }
 
     const outcome = classifyBindResponse(data);
@@ -1418,9 +1499,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
     }
 
     try {
-      const userRes = await fetch('/api/user/info', {
-        headers: { token: payload.token }
-      }).then(r => r.json()).catch(() => null);
+      const rawUserRes = await fetch('/api/user/info', {
+        headers: { token: payload.token, 'Accept-Language': lang }
+      });
+      const parsedUser = await parseAuthJsonResponse(rawUserRes);
+      const userRes = parsedUser.ok ? parsedUser.data : null;
       const uInfo = userRes && userRes.code === 200 ? (userRes.data || {}) : {};
 
       setBindContext(null);
@@ -1471,7 +1554,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
 
     fetch('/api/login/totp', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
       body: JSON.stringify({
         tempToken,
         code,
@@ -1481,7 +1564,20 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       })
     })
     .then(async (res) => {
-      const data = await res.json();
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 18;
+        canvasRef.current?.burst({
+          strength: 2.2,
+          color: "purple",
+        });
+        return;
+      }
+
+      const data = parsed.data;
       if (data.code === 200) {
         if (data.data?.stepUpRequired && data.data?.step === 2) {
           setStatus("idle");
@@ -1518,7 +1614,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         handleLoginSuccess(data);
       } else {
         setStatus("idle");
-        const errorText = mapErrorMessage(data.message || data.msg);
+        const rawErrMsg = data.message || data.msg;
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode, data.code);
+        const errorText = fallbackReason
+          ? resolveAuthFailureMessage(fallbackReason, t)
+          : mapErrorMessage(rawErrMsg);
         setErrorMsg(errorText);
 
         // 空间物理联动：抖动 + 错误光斑 + 粒子消散
@@ -1540,9 +1640,11 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         }, 380);
       }
     })
-    .catch((err) => {
+    .catch(() => {
       setStatus("idle");
-      setErrorMsg((t('verifyErrorPrefix')) + (err.message || err));
+      setErrorMsg(resolveAuthFailureMessage('network_error', t));
+      cameraState.authErrorOpacity = 1;
+      cameraState.shakeIntensity = 18;
     });
   };
 
@@ -1607,21 +1709,41 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       const authenticatorData = bufferToBase64(credential.response.authenticatorData);
       const signature = bufferToBase64(credential.response.signature);
 
-      const res = await fetch('/api/login/totp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tempToken,
-          isPasskey: true,
-          credentialId: credential.id,
-          clientDataJSON,
-          authenticatorData,
-          signature,
-          rememberDevice: Boolean(rememberDevice),
-          deviceTag: getOrGenerateDeviceTag()
-        })
-      });
-      const data = await res.json();
+      let res: Response;
+      try {
+        res = await fetch('/api/login/totp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept-Language': lang },
+          body: JSON.stringify({
+            tempToken,
+            isPasskey: true,
+            credentialId: credential.id,
+            clientDataJSON,
+            authenticatorData,
+            signature,
+            rememberDevice: Boolean(rememberDevice),
+            deviceTag: getOrGenerateDeviceTag()
+          })
+        });
+      } catch {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage('network_error', t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 18;
+        return;
+      }
+
+      const parsed = await parseAuthJsonResponse(res);
+      if (!parsed.ok) {
+        setStatus("idle");
+        setErrorMsg(resolveAuthFailureMessage(parsed.reason, t));
+        cameraState.authErrorOpacity = 1;
+        cameraState.shakeIntensity = 18;
+        canvasRef.current?.burst({ color: "purple", strength: 2.2 });
+        return;
+      }
+
+      const data = parsed.data;
       if (data.code === 200) {
         if (data.data?.stepUpRequired && data.data?.step === 2) {
           setStatus("idle");
@@ -1654,17 +1776,19 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
         handleLoginSuccess(data);
       } else {
         setStatus("idle");
-        setErrorMsg(mapErrorMessage(data.message || data.msg));
+        const rawErrMsg = data.message || data.msg;
+        const fallbackReason = resolveNon200JsonFallbackReason(parsed.status, rawErrMsg, data.errorCode, data.code);
+        setErrorMsg(fallbackReason ? resolveAuthFailureMessage(fallbackReason, t) : mapErrorMessage(rawErrMsg));
         cameraState.authErrorOpacity = 1;
         cameraState.shakeIntensity = 18;
         canvasRef.current?.burst({ color: "purple", strength: 2.2 });
       }
     } catch (err: any) {
       setStatus("idle");
-      if (err.name === 'NotAllowedError') {
+      if (err?.name === 'NotAllowedError') {
         setErrorMsg(t('passkeyCancelledOrNotAllowed'));
       } else {
-        setErrorMsg(err.message || (t('securityKeyFailed')));
+        setErrorMsg(t('securityKeyFailed'));
       }
     }
   };
@@ -1817,7 +1941,12 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
           {showForgotModal && (
-            <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/65 backdrop-blur-md">
+            <dialog
+              ref={recoveryDialog}
+              aria-labelledby="recovery-dialog-title"
+              onCancel={() => setShowForgotModal(false)}
+              className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] overflow-y-auto rounded-2xl border-0 bg-transparent p-0 backdrop:bg-black/65 backdrop:backdrop-blur-md"
+            >
               <motion.div
                 initial={{ opacity: 0, scale: 0.94, y: 12 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -1830,7 +1959,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                     <ShieldAlert size={20} />
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-white tracking-wide">
+                    <h3 id="recovery-dialog-title" className="text-base font-semibold text-white tracking-wide">
                       {tr('forgotPasswordModalTitle')}
                     </h3>
                     <p className="text-[12px] text-cyan-300/80">{appealUrl.hostname}</p>
@@ -1844,7 +1973,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                 {email && (
                   <div className="mb-5 rounded-lg border border-[rgba(255,255,255,0.08)] bg-white/5 px-3 py-2 text-[12px] flex items-center justify-between">
                     <span className="text-[var(--epo-muted)]">{tr('forgotPasswordModalTarget')}</span>
-                    <code className="text-cyan-300 font-mono font-medium">{email}</code>
+                    <code className="min-w-0 break-all pl-2 text-right text-cyan-300 font-mono font-medium">{email}</code>
                   </div>
                 )}
 
@@ -1873,7 +2002,7 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                   </button>
                 </div>
               </motion.div>
-            </div>
+            </dialog>
           )}
         </AnimatePresence>,
         document.body
@@ -1980,6 +2109,8 @@ export function AuthForm({ canvasRef, onSwitch, sysConfig }: AuthFormProps) {
                   </label>
                   <a
                     href={appealUrl.href}
+                    ref={recoveryTrigger}
+                    aria-haspopup="dialog"
                     onClick={(e) => {
                       e.preventDefault();
                       setShowForgotModal(true);

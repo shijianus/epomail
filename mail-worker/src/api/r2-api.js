@@ -1,5 +1,6 @@
 import r2Service from '../service/r2-service';
 import app from '../hono/hono';
+import safeLogger from '../utils/safe-logger.js';
 import result from '../model/result';
 import attService from '../service/att-service';
 import userContext from '../security/user-context';
@@ -28,7 +29,7 @@ app.get('/oss/*', async (c) => {
 app.get('/oss-url/*', async (c) => {
 	const key = normalizeObjectKey(c.req.path.split('/oss-url/')[1]);
 	if (!key) {
-		return c.json(result.fail('Object Not Found', 404));
+		return c.json(result.fail('Object Not Found', 404), 404);
 	}
 
 	const user = userContext.getUser(c);
@@ -39,18 +40,18 @@ app.get('/oss-url/*', async (c) => {
 	if (key.startsWith('attachments/')) {
 		const owners = await attService.findOwnedKeyOwners(c, [key], admin ? null : userId);
 		if (!owners.has(key)) {
-			return c.json(result.fail('Object Not Found', 404));
+			return c.json(result.fail('Object Not Found', 404), 404);
 		}
 		ownerUserId = owners.get(key);
 	} else if (!isPublicStaticKey(key, userId)) {
-		return c.json(result.fail('Object Not Found', 404));
+		return c.json(result.fail('Object Not Found', 404), 404);
 	}
 
 	const downloadUrl = key.startsWith('attachments/')
 		? await buildSignedObjectUrl(c, key, { userId: ownerUserId, ttlSeconds: 300 })
 		: await r2Service.getDownloadUrl(c, key, null, ownerUserId);
 	if (!downloadUrl) {
-		return c.json(result.fail('Object Not Found', 404));
+		return c.json(result.fail('Object Not Found', 404), 404);
 	}
 	return c.json(result.ok({ url: downloadUrl }));
 });
@@ -67,17 +68,19 @@ app.post('/oss-url/batch', async (c) => {
 	const admin = isAdminUser(c, user);
 
 	const body = await c.req.json().catch(() => ({}));
-	const requested = Array.isArray(body?.keys) ? body.keys.slice(0, 200) : [];
-	const uniqueKeys = [...new Set(requested
-		.filter(key => typeof key === 'string')
-		.map(key => normalizeObjectKey(key))
-		.filter(Boolean))];
-
+	if (!Array.isArray(body?.keys) || body.keys.some(key => typeof key !== 'string')) {
+		return c.json(result.fail('Expected an array of object keys', 400, 'invalid_object_keys'), 400);
+	}
+	const requested = [...new Set(body.keys.map(key => key.trim()))];
+	if (requested.length > 200) {
+		return c.json(result.fail('At most 200 distinct object keys per request', 400, 'too_many_object_keys'), 400);
+	}
+	const uniqueKeys = requested.map(normalizeObjectKey).filter(Boolean);
 	const attachmentKeys = uniqueKeys.filter(key => key.startsWith('attachments/'));
 	const owners = await attService.findOwnedKeyOwners(c, attachmentKeys, admin ? null : userId);
 
 	const urls = {};
-	await Promise.all(uniqueKeys.map(async (key) => {
+	const outcomes = await Promise.allSettled(uniqueKeys.map(async (key) => {
 		if (key.startsWith('attachments/')) {
 			if (!owners.has(key)) return;
 			urls[key] = await buildSignedObjectUrl(c, key, {
@@ -91,5 +94,7 @@ app.post('/oss-url/batch', async (c) => {
 		}
 	}));
 
-	return c.json(result.ok({ urls }));
+	const failures = outcomes.filter(outcome => outcome.status === 'rejected').length;
+	if (failures) safeLogger.warn('object_batch_sign_failed', { count: failures });
+	return c.json(result.ok({ urls, unavailable: requested.filter(key => !Object.hasOwn(urls, key)) }));
 });

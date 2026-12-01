@@ -6,15 +6,18 @@
     <el-container class="body-container">
       <el-aside
           v-show="!isSettingsMode"
+          id="mail-sidebar"
+          @keydown.esc="closeMobileSidebar"
+          :inert="isMobile && !uiStore.asideShow"
           class="aside"
           :class="uiStore.asideShow ? 'aside-show' : 'el-aside-hide'">
         <Aside />
       </el-aside>
       <div
           :class="(uiStore.asideShow && isMobile)? 'overlay-show':'overlay-hide'"
-          @click="uiStore.asideShow = false"
+          @click="closeMobileSidebar"
       ></div>
-      <el-container class="main-container">
+      <el-container class="main-container" :inert="mailDrawerOpen">
         <el-main>
           <Main />
         </el-main>
@@ -22,13 +25,14 @@
       <button
           v-if="!isSettingsMode && isMobile && hasPerm('email:send')"
           class="compose-fab"
+          :inert="mailDrawerOpen"
           :aria-label="$t('writeEmail')"
           @click="uiStore.writerRef?.open?.()"
       >
         <Icon icon="material-symbols:edit-outline-sharp" width="26" height="26"/>
       </button>
     </el-container>
-    <el-footer class="custom-footer" height="22px">
+    <el-footer :inert="mailDrawerOpen" class="custom-footer" height="22px">
       <StatusBar />
     </el-footer>
   </el-container>
@@ -64,6 +68,18 @@ const isSettingsMode = computed(() => {
     'category-setting', 'analysis', 'user', 'all-email', 'role', 'reg-key', 'sys-setting', 'oauth-app', 'audit-report'
   ].includes(name);
 })
+
+const mailDrawerOpen = computed(() => isMobile.value && uiStore.asideShow && !isSettingsMode.value)
+
+function closeMobileSidebar(event) {
+  if (event.type === 'keydown' && !mailDrawerOpen.value) return
+  const restoreFocus = mailDrawerOpen.value
+  uiStore.asideShow = false
+  if (restoreFocus) {
+    event.preventDefault()
+    nextTick(() => document.querySelector('.mobile-menu-btn[aria-controls="mail-sidebar"]')?.focus())
+  }
+}
 
 const handleResize = () => {
   const mobile = window.innerWidth < 1025
@@ -178,6 +194,7 @@ onBeforeUnmount(() => {
 }
 
 .aside {
+  overscroll-behavior-y: contain;
   width: auto;
   transition: width 0.2s ease;
   background: var(--bg-surface, var(--el-bg-color));
@@ -213,6 +230,7 @@ onBeforeUnmount(() => {
 }
 
 .overlay-show {
+  touch-action: none;
   position: fixed;
   top: 64px;
   left: 0;

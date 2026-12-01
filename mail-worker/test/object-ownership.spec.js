@@ -4,6 +4,7 @@ import { parseHTML } from 'linkedom';
 import jwtUtils from '../src/utils/jwt-utils.js';
 import attService from '../src/service/att-service.js';
 import settingService from '../src/service/setting-service.js';
+import { buildSignedObjectUrl } from '../src/utils/object-token.js';
 
 const CREATE_ATTACHMENTS = `
 CREATE TABLE IF NOT EXISTS attachments (
@@ -100,9 +101,16 @@ describe('Object ownership and capability signing', () => {
 		const response = await SELF.fetch('http://example.com/api/oss-url/batch', {
 			method: 'POST',
 			headers: { Authorization: user2Token, 'Content-Type': 'application/json' },
-			body: JSON.stringify({ keys: ['attachments/owned-by-2.txt', 'attachments/owned-by-3.txt'] })
+			body: JSON.stringify({ keys: ['attachments/owned-by-2.txt', 'attachments/owned-by-3.txt', 'attachments/absent.txt'] })
 		});
 		const body = await response.json();
+		expect(body.data.unavailable).toEqual(['attachments/owned-by-3.txt', 'attachments/absent.txt']);
+		const keys = Array.from({length: 201}, (_, i) => 'attachments/key-' + i);
+		const sign = keys => SELF.fetch('http://example.com/api/oss-url/batch', {
+			method: 'POST', headers: { Authorization: user2Token, 'Content-Type': 'application/json' }, body: JSON.stringify({keys})
+		});
+		expect((await sign(keys)).status).toBe(400);
+		expect((await sign([...keys.slice(0, 200), keys[0]])).status).toBe(200);
 		expect(body.code).toBe(200);
 		expect(body.data.urls['attachments/owned-by-2.txt']).toBeTruthy();
 		expect(body.data.urls['attachments/owned-by-3.txt']).toBeUndefined();
@@ -115,8 +123,19 @@ describe('Object ownership and capability signing', () => {
 			headers: { Authorization: user2Token }
 		});
 		const crossBody = await crossRequest.json();
+		expect(crossRequest.status).toBe(404);
 		expect(crossBody.code).toBe(404);
+		expect(crossBody.data?.url).toBeUndefined();
 	});
+
+	it.each(['auth-uid:2', 'attachments/missing.txt', 'static/avatar/3/private.png'])(
+		'returns HTTP 404 without a URL when signing rejects %s', async key => {
+			const token = await seedAuth(2, 'user2@example.com', 'session-rejected-object');
+			const response = await SELF.fetch(`http://example.com/api/oss-url/${key}`, { headers: { token } });
+			expect(response.status).toBe(404);
+			expect(await response.json()).toEqual({ code: 404, message: 'Object Not Found' });
+		}
+	);
 
 	it('allows an administrator to sign existing attachment keys for mailbox audit views', async () => {
 		await env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -168,6 +187,40 @@ describe('Object ownership and capability signing', () => {
 		});
 		const body = await response.json();
 		expect(body.code).toBe(401);
+	});
+
+	it('keeps attachments private with r2Domain set, including all legacy read aliases', async () => {
+		settingService.query.mockResolvedValue({ userByoStorage: 1, r2Domain: 'https://cdn.example.test' });
+		const key = 'attachments/owned-by-2.txt';
+		try {
+			await env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename) VALUES (2, 10, 20, ?, ?)')
+				.bind(key, 'private.txt').run();
+			await env.kv.put(key, 'private-body');
+			const token = await seedAuth(2, 'user2@example.com', 'session-private');
+			const otherToken = await seedAuth(3, 'user3@example.com', 'session-other');
+			const batch = await SELF.fetch('https://example.com/api/oss-url/batch', {
+				method: 'POST', headers: { token, 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: [key] })
+			});
+			const signed = new URL((await batch.json()).data.urls[key], 'https://example.com');
+			expect(signed.pathname).toBe(`/oss/${key}`);
+			expect(signed.searchParams.get('uid')).toBe('2');
+			expect(Number(signed.searchParams.get('exp')) - Math.floor(Date.now() / 1000)).toBeLessThanOrEqual(3600);
+			const single = await SELF.fetch(`https://example.com/api/oss-url/${key}`, { headers: { token } });
+			expect(single.status).toBe(200);
+			expect((await single.json()).data.url).toMatch(/^\/oss\/attachments\/.*sig=/);
+			const foreign = await SELF.fetch(`https://example.com/api/oss-url/${key}`, { headers: { token: otherToken } });
+			expect(foreign.status).toBe(404);
+			expect((await foreign.json()).code).toBe(404);
+			const unowned = new URL(await buildSignedObjectUrl({ env }, key), 'https://example.com');
+			for (const prefix of ['/oss/', '/api/oss/', '/']) {
+				const base = `https://example.com${prefix}${key}`;
+				expect((await SELF.fetch(base)).status).toBe(404);
+				expect((await SELF.fetch(base + unowned.search)).status).toBe(404);
+				const response = await SELF.fetch(base + signed.search);
+				expect(response.status).toBe(200);
+				expect(await response.text()).toBe('private-body');
+			}
+		} finally { await cleanup(); }
 	});
 
 	it('preserves the HTML serializer bytes for plain text and simple paragraphs', async () => {
