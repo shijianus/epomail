@@ -319,4 +319,44 @@ describe('legacy migrations fail closed and retry safely', () => {
 			await expect(dbInit.verifySchema(c)).rejects.toThrow('mail.attachments');
 		} finally { await clean(c); }
 	}, 60000);
+
+	it('upgrades a populated legacy setting table with auto_refresh_time through full init', async () => {
+		const c = context();
+		try {
+			vi.spyOn(settingService, 'refresh').mockResolvedValue(undefined);
+			await c.env.db.prepare(`
+				CREATE TABLE setting (
+					register INTEGER NOT NULL,
+					receive INTEGER NOT NULL,
+					add_email INTEGER NOT NULL,
+					many_email INTEGER NOT NULL,
+					title TEXT NOT NULL,
+					auto_refresh_time INTEGER NOT NULL,
+					register_verify INTEGER NOT NULL,
+					add_email_verify INTEGER NOT NULL
+				)
+			`).run();
+			await c.env.db.prepare(`
+				INSERT INTO setting (
+					register, receive, add_email, many_email, title, auto_refresh_time, register_verify, add_email_verify
+				) VALUES (1, 0, 1, 0, 'Legacy Instance', 1, 0, 1)
+			`).run();
+			expect((await dbInit.init(c)).status).toBe(200);
+			expect((await dbInit.init(c)).status).toBe(200);
+			const columns = (await c.env.db.prepare("PRAGMA table_info('setting')").all()).results.map(row => row.name);
+			expect(columns).toContain('auto_refresh');
+			expect(columns).not.toContain('auto_refresh_time');
+			const rows = (await c.env.db.prepare('SELECT register, receive, add_email, many_email, title, auto_refresh, register_verify, add_email_verify FROM setting').all()).results;
+			expect(rows).toEqual([{
+				register: 1,
+				receive: 0,
+				add_email: 1,
+				many_email: 0,
+				title: 'Legacy Instance',
+				auto_refresh: 5,
+				register_verify: 0,
+				add_email_verify: 1
+			}]);
+		} finally { await clean(c); }
+	}, 60000);
 });

@@ -1895,6 +1895,7 @@ const dbInit = {
 				add_email_verify INTEGER NOT NULL
 			)
 		`).run();
+		await this.v2_7DB(c);
 
 		await userDb.prepare(`
 			CREATE TABLE IF NOT EXISTS setting_ext (
