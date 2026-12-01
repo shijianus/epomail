@@ -56,7 +56,7 @@ async function seedAuth(userId, email, sessionToken) {
 async function cleanup() {
 	await env.db.prepare('DELETE FROM attachments').run();
 	await env.db.prepare('DELETE FROM user WHERE user_id IN (1, 2, 3)').run();
-	for (const key of ['auth-uid:1', 'auth-uid:2', 'auth-uid:3', 'attachments/owned-by-2.txt', 'attachments/owned-by-3.txt']) {
+	for (const key of ['auth-uid:1', 'auth-uid:2', 'auth-uid:3', 'attachments/owned-by-2.txt', 'attachments/owned-by-3.txt', 'attachments/unassigned-inbound.pdf']) {
 		await env.kv.delete(key);
 	}
 }
@@ -260,5 +260,67 @@ describe('Object ownership and capability signing', () => {
 			2
 		);
 		expect(own.imageDataList.some(item => item.key === 'attachments/owned-by-2.txt')).toBe(true);
+	});
+
+	it('allows administrators to download unassigned All Mail attachments while keeping legacy ownerless links rejected and revocable', async () => {
+		const key = 'attachments/unassigned-inbound.pdf';
+		await env.db.prepare('INSERT INTO attachments (user_id, email_id, account_id, key, filename, size, type) VALUES (0, 99, 0, ?, ?, 14, 0)')
+			.bind(key, 'unassigned-report.pdf').run();
+		await env.kv.put(key, 'unassigned-pdf');
+
+		const user2Token = await seedAuth(2, 'user2@example.com', 'session-user-2');
+		const adminToken = await seedAuth(1, 'admin@example.com', 'session-admin');
+
+		// Non-administrators cannot sign unassigned attachments.
+		const deniedSingle = await SELF.fetch(`https://example.com/api/oss-url/${key}`, {
+			headers: { Authorization: user2Token }
+		});
+		expect(deniedSingle.status).toBe(404);
+		const deniedBatch = await SELF.fetch('https://example.com/api/oss-url/batch', {
+			method: 'POST',
+			headers: { Authorization: user2Token, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ keys: [key] })
+		});
+		expect((await deniedBatch.json()).data.unavailable).toEqual([key]);
+
+		// Historical ownerless uid=0 capability without explicit administrator scope remains rejected.
+		const legacyOwnerless = new URL(await buildSignedObjectUrl({ env }, key), 'https://example.com');
+		expect((await SELF.fetch(`https://example.com/oss/${key}${legacyOwnerless.search}`)).status).toBe(404);
+
+		// Administrator batch + single signing issue working, revocable capabilities.
+		const batchRes = await SELF.fetch('https://example.com/api/oss-url/batch', {
+			method: 'POST',
+			headers: { Authorization: adminToken, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ keys: [key] })
+		});
+		const batchUrl = new URL((await batchRes.json()).data.urls[key], 'https://example.com');
+		expect(batchUrl.searchParams.get('uid')).toBe('0');
+		expect(batchUrl.searchParams.get('aid')).toBe('1');
+
+		const singleRes = await SELF.fetch(`https://example.com/api/oss-url/${key}`, {
+			headers: { Authorization: adminToken }
+		});
+		expect(singleRes.status).toBe(200);
+		const singleUrl = new URL((await singleRes.json()).data.url, 'https://example.com');
+
+		for (const candidate of [batchUrl, singleUrl]) {
+			const res = await SELF.fetch(`https://example.com${candidate.pathname}${candidate.search}`);
+			expect(res.status).toBe(200);
+			expect(res.headers.get('Content-Disposition')).toContain('unassigned-report.pdf');
+			expect(await res.text()).toBe('unassigned-pdf');
+		}
+
+		// Rotating admin auth_version or banning/deleting admin or removing the unassigned row revokes access.
+		await env.db.prepare('UPDATE user SET auth_version = 1 WHERE user_id = 1').run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
+
+		await env.db.prepare('UPDATE user SET auth_version = 0, status = 1 WHERE user_id = 1').run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
+
+		await env.db.prepare('UPDATE user SET status = 0 WHERE user_id = 1').run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(200);
+
+		await env.db.prepare('DELETE FROM attachments WHERE key = ? AND user_id = 0').bind(key).run();
+		expect((await SELF.fetch(`https://example.com${batchUrl.pathname}${batchUrl.search}`)).status).toBe(404);
 	});
 });

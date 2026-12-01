@@ -43,12 +43,21 @@ app.get('/oss-url/*', async (c) => {
 			return c.json(result.fail('Object Not Found', 404), 404);
 		}
 		ownerUserId = owners.get(key);
+		if (!ownerUserId && !admin) {
+			return c.json(result.fail('Object Not Found', 404), 404);
+		}
 	} else if (!isPublicStaticKey(key, userId)) {
 		return c.json(result.fail('Object Not Found', 404), 404);
 	}
 
 	const downloadUrl = key.startsWith('attachments/')
-		? await buildSignedObjectUrl(c, key, { userId: ownerUserId, ttlSeconds: 300 })
+		? await buildSignedObjectUrl(
+			c,
+			key,
+			ownerUserId
+				? { userId: ownerUserId, ttlSeconds: 300 }
+				: { userId: 0, adminUserId: userId, authVersion: Number(user.authVersion) || 0, ttlSeconds: 300 }
+		)
 		: await r2Service.getDownloadUrl(c, key, null, ownerUserId);
 	if (!downloadUrl) {
 		return c.json(result.fail('Object Not Found', 404), 404);
@@ -83,10 +92,15 @@ app.post('/oss-url/batch', async (c) => {
 	const outcomes = await Promise.allSettled(uniqueKeys.map(async (key) => {
 		if (key.startsWith('attachments/')) {
 			if (!owners.has(key)) return;
-			urls[key] = await buildSignedObjectUrl(c, key, {
-				userId: owners.get(key),
-				ttlSeconds: 3600
-			});
+			const ownerUserId = owners.get(key);
+			if (!ownerUserId && !admin) return;
+			urls[key] = await buildSignedObjectUrl(
+				c,
+				key,
+				ownerUserId
+					? { userId: ownerUserId, ttlSeconds: 3600 }
+					: { userId: 0, adminUserId: userId, authVersion: Number(user.authVersion) || 0, ttlSeconds: 3600 }
+			);
 			return;
 		}
 		if (isPublicStaticKey(key, userId)) {
