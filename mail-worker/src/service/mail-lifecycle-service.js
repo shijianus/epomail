@@ -184,7 +184,21 @@ async function deleteSnapshotBatch(c, rows, extra) {
 			SELECT DISTINCT key, CASE WHEN user_id > 0 THEN user_id ELSE 0 END, CURRENT_TIMESTAMP
 			FROM attachments WHERE email_id IN (${selection})
 			ON CONFLICT(object_key, user_id) DO UPDATE SET status = 'pending', attempts = 0,
-				last_error = NULL, next_retry_at = CURRENT_TIMESTAMP`).bind(...ids),
+				last_error = NULL,
+				lease_token = CASE
+					WHEN object_deletion_queue.status = 'pending'
+						AND object_deletion_queue.lease_token IS NOT NULL
+						AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
+					THEN 'requeued'
+					ELSE NULL
+				END,
+				next_retry_at = CASE
+					WHEN object_deletion_queue.status = 'pending'
+						AND object_deletion_queue.lease_token IS NOT NULL
+						AND object_deletion_queue.next_retry_at > CURRENT_TIMESTAMP
+					THEN object_deletion_queue.next_retry_at
+					ELSE CURRENT_TIMESTAMP
+				END`).bind(...ids),
 		db.prepare(`DELETE FROM attachments WHERE email_id IN (${selection})`).bind(...ids),
 		db.prepare(`DELETE FROM star WHERE email_id IN (${selection})`).bind(...ids),
 		db.prepare(`DELETE FROM email WHERE email_id IN (${selection}) RETURNING ${RETURN_COLUMNS}`).bind(...ids),

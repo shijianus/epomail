@@ -450,6 +450,43 @@ describe('Production mail lifecycle on independent real D1 databases', () => {
 		});
 	});
 
+	it('does not cut an active deletion lease short when permanent mail deletion re-enqueues the same key', async () => {
+		await withFixture(async f => {
+			const first = await f.mail();
+			const key = await f.attachment(first);
+			await lifecycle.cascadeDeleteEmails(f.c, f.owner.userId, [first]);
+			let release, started;
+			const deleting = new Promise(resolve => { started = resolve; });
+			const pause = new Promise(resolve => { release = resolve; });
+			const remove = vi.spyOn(r2Service, 'delete').mockImplementationOnce(async () => {
+				started();
+				await pause;
+			}).mockResolvedValue(undefined);
+
+			const inflight = attService.drainObjectDeletionQueue(f.c);
+			try {
+				await deleting;
+				// Re-enqueue the same (object_key, user_id) while the first drainer's lease is active.
+				const second = await f.mail();
+				await f.attachment(second, key);
+				await lifecycle.cascadeDeleteEmails(f.c, f.owner.userId, [second]);
+
+				// Neither scheduled nor immediate drains may steal the active lease during the storage call.
+				expect(await attService.drainObjectDeletionQueue(f.c)).toMatchObject({ deleted: 0 });
+				expect(await attService.drainObjectDeletionQueue(f.c, [{ key, userId: f.owner.userId }])).toMatchObject({ deleted: 0 });
+				expect(remove).toHaveBeenCalledTimes(1);
+			} finally {
+				release();
+				await inflight;
+			}
+			// Stale acknowledgment was fenced; once the lease expires, one clean recheck completes.
+			expect((await queue(key))[0]).toMatchObject({ status: 'pending', lease_token: 'requeued' });
+			await db.prepare('UPDATE object_deletion_queue SET next_retry_at=? WHERE object_key=?').bind(OLD, key).run();
+			expect(await attService.drainObjectDeletionQueue(f.c)).toMatchObject({ deleted: 1 });
+			expect(await queue(key)).toEqual([]);
+		});
+	});
+
 	it('preserves the attachment BYO owner and refuses ambiguous cross-owner object deletion', async () => {
 		await withFixture(async f => {
 			const storageOwner = await f.seedOwner();
