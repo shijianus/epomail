@@ -9,6 +9,239 @@
 
 ---
 
+### 当前工作区全栈测试、邮件操作与公测放行复核（2026-12-23）
+
+**审计结论：不建议合并当前邮件改动，不批准公开邮件公测（BLOCK）。** 首要问题是管理端单行勾选可能把其他邮箱的同主题邮件一起送入永久删除流程。其次是搜索列表、最新标记和增量结果不一致，以及明文严格搜索多取一次密钥。构建成功不能抵消这些问题。这里的 BLOCK 是依据本地证据作出的审计判断，不是对线上现状的判断，也不是一次真实的晋级工作流执行。
+
+**给维护者的摘要**：两个独立构建的归档一致，冷启动 23/23、邮箱浏览器 38/38、模拟登录浏览器 13/13 通过。Worker 一次全量 630 通过、170 失败、57 跳过；分组复测后 2 个搜索用例仍失败。原版隐私流程反复断开，发布参数的长稳及两轮容量未过，全历史检查报 12 条。先收紧批量操作范围，再统一查询、修复复测隔离与连接问题；在新候选上重新核对性能和正式门禁。**本轮交付审计证据，不包含产品修复。**
+
+#### 1. 被测版本与证据边界
+
+- **关联提交（审计前基线）**：`6c76b2b287ce7e056993217e97117285461436c6`（Short: `6c76b2b`），`release/2026-10-31`。工作区另有 **22 个已修改文件（+929/−786）和 6 个未跟踪文件**，没有已暂存改动。不是只测 HEAD，也没有将这些业务修改纳入审计文档提交。
+- **被测输入**：1,397 个跟踪文件加 6 个新文件，临时副本逐文件比对 **1,403/1,403 相同**。按路径排序，对每个文件的原始字节计算 SHA-256，将 `小写摘要 + 两个空格 + 相对路径 + LF` 串接后再取 SHA-256，结果 `0377fc8ac22791a7cf5a6420cf8b905217efd6709b2f69afc960fde8f613e9e0`。这是新增本报告之前的输入指纹；换行差异会改变它。
+- **本地测试夹具**：临时仓库提交 `c9f00467e35a7709553d59202dd3cffef5c28fe9`（Short: `c9f0046`），树 `6106c22d790cca1a9b91c3ef3ea801167c74e116`。仅用于在不动原索引的情况下运行要求干净检出的打包器，不能作为远端源码、正式候选或补交业务代码的依据。
+- **环境**：Windows / Git Bash，Node 24.14.0、pnpm 10.34.5（与质量工作流固定版本一致）、Vitest 3.2.7、Vue 子项 Vite 7.3.7、Wrangler 4.90.0、Playwright 1.63.0。归档交叉复验使用本机 Linux 子系统、Node 26.13.1、GNU tar 1.35、Bash 5.3.9。不是 GitHub 的 Ubuntu 24.04 runner。
+- **隔离**：只复制 Git 已跟踪及非忽略的新文件，不复制开发凭据、已有 D1/KV 或旧构建目录。清除云账户环境变量；本地全栈由 `tests/helpers/local-stack.mjs:57-150,397-466` 创建独立进程、随机回环端口、临时密钥和本地 D1/KV，关闭外发，结束时清理。不操作生产、远端数据库、真实邮箱或第三方授权，不推送，不部署。仅使用工具发行渠道补齐测试工具，未上传项目或测试结果。
+- **范围**：按本地代码定义的质量门禁、根目录与 Worker 的自动化套件、应用构建、解包全栈、浏览器、容量、文档子项目及本次变更调用链取证。未把所有历史脚本视为可安全执行的本地测试；依赖真实账号、真实供应商、线上状态或发布授权的步骤单列。复跑和子集不重复计入总数，不把跨平台补测拼成一次全绿。
+
+#### 2. 执行结果与验收口径
+
+| 项目 | 本轮实际结果 | 判断与限制 |
+|---|---|---|
+| 差异与脚本 | `git diff --check` 无空白错误；6 个新增文件单独核对，无空白错误。`node --check` 353/353：tests 261、scripts 24、Worker 测试目录 68 | Windows 有 LF→CRLF 提示。语法通过不等于执行过所有历史用例 |
+| 六语主站与 Worker | `i18n-symmetry`：zh、zh-Hant、en、es、fr、nl 每语分别 3,296 / 1,950 键；`i18n-audit`：2,320 个字面量键，重复、差异、缺失均 0；`i18n-hardcoded`：可疑行、资源、例外错误均 0 | 3/3 通过。动态分支 `mail-vue/src/views/sys-setting/index.vue:149` 不计入字面量覆盖 |
+| 登录子应用 | `i18n-auth-locale` 每语 159 键，200 处字面量、40 处间接引用命中；`tsc --noEmit` 通过；单测 29/29，跳过 0 | 11 个 `legal*` 键未见静态引用，须先核动态入口，不建议直接删除 |
+| Node 主套件 | `node --test tests/*.test.mjs tests/helpers/*.test.mjs tests/test-i18n-gates.mjs`，32 份文件，Windows **364/367**，3 失败，跳过、取消、待办均 0，38.65 秒 | 3 项归档/恢复用例在独立 Linux 下原逻辑复验 3/3，详见下文。原生 Windows 仍未全绿 |
+| 邮件子集 | 附件 18、编辑器 6、列表及增量 13，共 **37/37**，均已包含在上行 | 包括 0/199/200/201/401 个资源分批、乱序响应、编辑器重建、20 条分页边界和失败续拉；不代表跨用户选中范围正确 |
+| 工作树及历史基线 | `secret-scan.mjs` 原仓 1,397、临时快照 1,403 文件均 0 命中；`--history --baseline` 本地 5,897 个 blob 无基线外命中；暂存扫描器自测通过 | 工作树、带基线的历史检查与全历史扫描不是同一个判据 |
+| 全历史离线门禁 | 按工作流校验 Gitleaks 8.24.3 下载摘要，历史指纹回归 **2/2**；`git --redact=100 --log-opts=--all` 实扫 **1,059 commits**，`leaks found: 12`，退出 1 | **未通过**。不等于 12 个仍可用密钥，也不能由工作树零命中推导为已处置。未展示内容、未拿历史材料做验证 |
+| 生产预检 | 原仓 `verify-production-readiness.mjs`：**8 通过 / 1 失败**，`GIT-01: 工作树存在未提交改动 -> 28 项改动`。原仓当时检查的是旧 dist 的存在性；干净夹具重新构建后 **9/9** | 原仓仍不具备冻结条件。Staging `--sandbox-outbound` 源配置及解包配置检查通过，不证明真实资源已部署 |
+| 应用构建 A | 根、Worker、登录、Vue 四处离线 `--frozen-lockfile` 安装通过。Wrangler `[build]` 链：登录 2,016 模块 / 70 秒，Vue 2,636 模块 / 148 秒，复制登录产物成功。Worker 试编译 5,877.58 KiB，gzip 1,238.80 KiB | 首次等依赖就绪的包装命令超时，安装完成后重跑退出 0。Vite 未见警告；Wrangler 提示多环境未指定目标，不能笼统写成零警告。没有执行线上部署 |
+| 独立文档站 | `EpomailDocs` 基线 `bdedf1920fb8db571b3dd747e7f68ef96eec524d`（`bdedf19`），临时克隆运行 `pnpm run validate`，UI **19/19**，7 语 × 36 篇；锚点 518 页 / 4,172 处 / 0 断链 | 交付 v5.25 检查 520 个 HTML、44,410 条内部引用、8,892 个片段、172 个 SVG，源文档与清单均 252，0 错误。两个检查器统计对象不同。保留 Node `DEP0190` 及 npm 环境配置警告。未改子仓库 |
+
+**Windows 三项失败的复核。** `tests/candidate-package.test.mjs:51,77`、`tests/recovery-directory.test.mjs:11`。默认临时目录使用 8.3 短名，首项报 `Worker source map refers outside the candidate checkout`；改用真实长路径后进入 GNU tar，报 `Cannot connect to C: resolve failed`。另两项在创建符号链接时 `EPERM`，未进入全部业务断言。Linux 自带 BusyBox tar 不支持 `--format=gnu`，且未预装 Bash；临时补齐 GNU 工具后，又确认 CRLF 会使恢复脚本报 `set: invalid option`。用 `git -c core.autocrlf=false archive HEAD` 导出这 5 个本轮未改的脚本及测试，核对恢复脚本 blob `57706bfd225b0d70a856087ed245da6150400ffc` 与 HEAD 一致，三项通过。**未提权、未跳过断言、未放宽越界检查。** 建议固定 `*.sh` 为 LF，预检 GNU tar 与符号链接能力，使用同一规范化路径做边界检查，并在 Windows 正确处理盘符。
+
+**归档 A。** Windows 产物的 source map 使用盘符绝对路径，直接交给 Linux 打包器会触发同一越界保护。在临时副本中仅把 `sourceRoot` 换成相同物理目录的 `/mnt/c/…` 路径，1,138 个 sources 条目不改。原版 `scripts/package-candidate.mjs` 完成打包；核对 `.sha256`、解包 `SOURCE_SHA` 与夹具一致。`wrangler deploy --dry-run --env staging --no-bundle` 通过，原始 Worker、解包文件、Staging 试编译输出 `cmp` 相同。此路径转换须披露，不能充当原生 Linux CI 的官方归档。
+
+- 本地归档 SHA-256：`f2d5bda7933ce91b36582e9fd3c3950aba6a4f4d5c9f2693054f50b9c3a6c028`。**独立构建 B** 使用同一树的第二个干净检出和独立依赖目录，登录 54.16 秒、Vue 207 秒，Worker 试编译成功，经过相同的路径映射，校验文件通过，两个压缩归档 `cmp` 逐字节相同。
+- Worker `index.js` SHA-256：`f87ce9417d8e37af7df86d437db4ce8d54a3d960e1a673d63d6cda9a2297dc2e`。
+
+#### 3. Worker、解包端到端与浏览器
+
+**Worker 首次运行**（原目录 `pnpm --dir mail-worker test`）：974.07 秒，65 文件只回报 7 份，4 文件通过、3 文件失败；Vitest 显示 `4 failed | 133 passed (140)`，另有 1 个 `Isolated storage failed` 未处理异常。`init-visitor-security` 60 秒超时，`oauth-identity-management` 20 秒超时，`mailbox-read` 两条业务断言失败。结束时记录 `EBUSY`，按日志给出的本轮 Miniflare 目录复核时已不存在。**这一轮提前终止，不把 140 当成项目总数。**
+
+**Worker 全量复跑**（A 的锁定依赖、独立临时目录、默认 Vitest 配置并增加 JSON 报告）：2,323.05 秒，**65/65 文件已收集，39 文件通过、26 文件失败；857 项中 630 通过、170 失败、57 跳过**。耗时中 1,313.88 秒为 setup。`mailbox-read` 再现同两项失败；`setting-migration` **6/6** 通过，涵盖新库、旧空表、保留旧值、重复启动、重命名/插入/刷新值转换失败与重试。不是全部迁移套件通过。
+
+| 未通过的测试文件（相对 `mail-worker/test/`，省略 `.spec.js`） | 初次完整跑通过 / 失败 / 跳过 | 观察 |
+|---|---|---|
+| `privacy-closure`、`auth-convergence` | 33/2/0、9/2/0 | 前者第 4 个执行，出现 `Network connection lost` 和超时；后者两项超时 |
+| `mailbox-read`、`mail-quota-consistency` | 18/2/0、0/47/0 | 前者见 P1-02/03；后者集中报角色表缺配额列 |
+| `oauth-identity-management`、`oauth-atomicity`、`oauth-bind-recovery` | 9/25/0、3/25/0、5/21/0 | 集中报 `oauth_user_id`、一次性凭据表列缺失、初始化异常或断言连带失败 |
+| `oauth-security`、`oauth-authorization-code-concurrency`、`initial-password`、`index` | 9/3/0、0/4/0、0/11/0、10/11/0 | 含 OAuth 相关列缺失、`user.email` 非空约束 |
+| `init-visitor-security`、`session-revocation-handoff`、`privacy-legal` | 2/5/0、4/2/0、2/2/0 | `expires_at` 或同意记录列缺失 |
+| `security-hardening-p3`、`security-review-adversarial`、`security-review-round2` | 10/2/0、12/1/0、11/5/0 | 表结构与响应预期不符；不是对每个产品场景的独立定性 |
+| `audit-service`、`beta-migrations`、`login-provenance`、`migration-pagination`、`oauth-switch-enforcement` | 0/0/6、0/0/7、0/0/5、0/0/8、0/0/6 | 初始化失败，未运行用例主体 |
+| `security-audit-fixes-2026-11-16`、`security-delivery`、`totp-backend-fixes`、`webhook-unknown-event` | 0/0/7、0/0/10、0/0/5、0/0/3 | 同上。9 个文件共跳过 57 项，不能算通过 |
+
+**隔离问题线索**：`mail-worker/test/privacy-closure.spec.js:96-114,136-140` 构造简版 `oauth`、`oauth_one_time_credential`、`legal_acceptance`、`role`，清理行但表还原依赖运行器。该文件先报网络/超时，后续缺失字段与这组表吻合；例如 `src/init/init.js:2254-2255` 创建过期索引时出现 `D1_ERROR: no such column: expires_at`。`vitest.config.js:58-69` 在同一 Worker 内串行执行。**有跨文件状态干扰迹象，不等于生产 D1 少列，更不能登记为 170 个独立产品漏洞。** 建议用独立绑定运行简版表夹具、显式清理或销毁独立库，并加入异常中断后接标准 `intDB` 的顺序回归。
+
+**26 个未通过文件的分组复测**（同一快照、每组新进程与隔离存储，无并行编译、未修改超时或断言）：
+
+| 组 | 通过 | 失败 | 跳过 | 结论 |
+|---|---:|---:|---:|---|
+| `privacy-closure` | 35 | 0 | 0 | 首轮异常未复现。该 Worker 文件不等于 `privacy-fullstack.mjs` |
+| `auth-convergence` | 11 | 0 | 0 | 超时未复现 |
+| `mailbox-read` | 18 | 2 | 0 | 再次得到 106 而非 102、明文严格查询取密钥 1 次而非 0 |
+| 其余 23 个文件一组 | 298 | 0 | 0 | 包含 `init-visitor-security` 的六角色断言、迁移、配额和先前跳过的文件 |
+| **合计 26/26 文件** | **362** | **2** | **0** | 前一次失败或跳过的 227 项中，225 项在这个条件下通过 |
+
+原全绿的 39 份文件含 493 项。26 个复测文件逐文件比对用例数和顺序一致。按文件与用例序号计，**493 + 362 = 855 项曾通过，2 项可稳定复现**（有同名用例，不能仅按标题去重）。这个汇总只用于排查，不能标为一次 `855/857` 的 CI 成绩。原始全量失败仍保留。4 组结束后专用 Worker 临时目录为空。
+
+**解包验收与页面实测**：同一 Worker 归档和相应页面构建；区分本地 HTTP、独立 Chromium 与模拟 API，不以其中之一替代另一个。
+
+| 入口（`tests/` 下） | 结果 | 覆盖或失败证据 |
+|---|---|---|
+| `fullstack-smoke.mjs` | **23/23**，58 秒 | 空库 `POST /api/init` + 请求头、第二次初始化、站长登录、配置、侧栏、邀请注册、内发、8 并发及同键重放、附件逐字节比对、回收和恢复、停用与重新启用、登录静态页。只对实际断言负责：冒烟定位 `user_base`，六角色计数另在 `init-visitor-security.spec.js:119-123` |
+| `privacy-fullstack.mjs` | **标准入口 4 次中断** | 最初三次耗时 64/31/33 秒，前 9 项通过，包括注册告知、偏好撤回和阅读链接撤销。第 142 行 `GET /api/account/list` 均 `read ECONNRESET`，未取得 HTTP 响应。所有其他测试结束后单独再跑第 4 次，仍在同一请求重置。不能解释为业务拒绝，也不能说其后两项已按标准入口通过 |
+| 隐私连接对照 | **11/11**，仅诊断 | 独立进程只为回环请求添加 `Connection: close`，未改断言、超时、业务代码或增加重试。补验了本地投递、注销后禁用会话和 `manual_review`。提示连接复用需排查，并未锁定是客户端还是运行时的原因。须用原入口重复跑通 |
+| `fullstack-browser-e2e.mjs` | **38/38**，111 秒 | 收件箱首屏、设置、结构化搜索、清除选择、切主题后 TinyMCE、草稿全选与反选、保留未删草稿及附件、移动底栏、宽表、深色正文、外图开关、系统欢迎与旧公告、缺会话跳转、无未捕获页面错误 |
+| `compose-draft-browser.mjs`、`restricted-notice-browser.mjs` | 各 **1/1**，22/40 秒 | 前者为独立 IndexedDB 草稿、账号和附件原子保存；后者校验窄屏长文，320/390/1280 px |
+| `test-security-notices-browser.mjs`、`verify-public-global-dialog.mjs` | 两个脚本分别退出 0，93/97 秒 | 通知投递和引导、明暗主题；公告与欢迎弹窗受众、主题、Markdown 和关闭。按脚本记数，不虚构断言总数 |
+| `oauth-bind-login-ui-e2e.mjs` | **13/13**，184 秒 | 独立登录构建，本地服务器拦截 API，未走第三方真实授权。`helpers/legacy-browser.test.mjs` 已在 Node 主套件计入 |
+
+复阅 6 张本地截图：欢迎信 320/1440、普通邮件 390/1440、深色安全通知 375/1440 px。可见普通邮件的远图提示、正文及底部操作，欢迎信功能块有内容，深色通知正文以白底显示。320 px 欢迎卡片里的示例地址会断在单词中间；390 px 工具栏末端只露出部分后续操作，建议补验横向滚动提示、键盘可达和长地址阅读。**不是全设备、全语言视觉认证**，不附带含测试身份的原始截图。
+
+#### 4. 缺陷矩阵与建议
+
+**P0 · 放行阻塞**：本地历史门禁非零、当前输入不是干净的正式发布提交、缺少同一候选的远端放行证据。全历史 12 条与上轮记录数量相同，未逐条认定是同一批。RISK-17 应由负责人在受限记录中逐条确认处置和影响、独立复核至 `unresolvedFindings` 为数字 0，而不是调整忽略规则。下列 P1 也应在合并前关闭。
+
+| 编号 | 触发、实测或代码依据 | 影响、建议与验收条件 |
+|---|---|---|
+| **P1-01 管理端聚合多选** | **内存复现**：会话视图开启、无 `threadId`、两个用户两个邮箱各一封同主题邮件。调用组件实际 `aggregateThreads`、`useMailSelection` 和 `handleDelete`，确认框与请求用替身。显示 1 行，代表 ID 102，勾选一次得到 `[101,102]`，传入两个 ID。`mail-vue/src/components/email-scroll/index.vue:610-664,1118-1143`、`utils/thread-utils.js:30-39`、`utils/mail-selection.js:7-35` | 管理端可显示邮件的模式下，`views/all-email/index.vue:9-24` 绑定的删除动作经 `mail-worker/src/api/all-email-api.js:28-30`、`service/email-service.js:2046-2049` 到系统级物理删除。**未发送该请求，未观察到实际丢信**。优先关闭管理端跨归属聚合，至少把用户、邮箱加入分组键，确认框显示实际封数及范围。验收：同主题跨用户/跨邮箱不可连选，明确选择同一会话才允许整组操作 |
+| **P1-02 搜索与增量不一致** | **原单测失败**：`mail-worker/test/mailbox-read.spec.js:79-91` 在 `is:spam` 首个断言得到 `expected 106 to be 102`。`email-service.js:264,326-333,1969-1975,2009-2019` 的列表应用搜索范围，最新标记未复用，增量未解析关键词且固定收件类型 | 可能漏刷新命中的邮件，或由无关来信触发刷新并清除选择。统一列表、最新标记与增量谓词，包括账号、文件夹、状态和内容；分别验 `is:spam`、`is:trash`、`is:sent`、`from:me`、`global:`，不能让首个失败遮蔽后续断言 |
+| **P1-03 明文严格搜索** | **原单测失败**：`mailbox-read.spec.js:94-100` 对 `subject:Budget exact:true case:true` 返回 `[102,101]` 正确，但 `getUserEmailCryptoKey` 实际调用 1 次，预期 0。`email-service.js:240-243,346-352` 将严格匹配与解密共用入口 | 不必要的配置依赖，不能据此声称已发生数据泄漏或所有搜索都失败。区分文本匹配和解密，遇到实际加密字段时再按批复用密钥。纯明文、空结果、混合存量和加密模式均须回归 |
+| **P1-04 回收站批量操作** | **内存复现参数，后端按代码核对**：批量 `props.emailDelete(ids)` 没有第二参数；`mail-vue/src/request/email.js:9-11` 默认 `physical=false`。`mail-worker/src/service/mail-lifecycle-service.js:82-85,137-155,226-229` 对已在回收站的行跳过；`api/email-api.js:34-36` 不返回实际变更集 | `email-scroll/index.vue:1135-1143` 仍提示成功并移出本地列表，刷新后可能重现。不得把普通批量删除静默改为永久删除；明确区分“移入回收站”和“永久删除”，二次确认后按实际变更 ID 更新，连续操作及刷新后结果应一致 |
+| **P2-01 列表总数重复累加** | **函数级复现**：续页总数已是 61，首屏游标仍为 60；调用实际 `addItem` 补入 61 后总数为 **62**。`email-scroll/index.vue:1161-1204,1268-1277` | 统一统计和游标的快照语义。验证先翻页后轮询、先轮询后翻页、升降序及重放，最终去重 ID 数、总数和服务端一致 |
+| **P2-02 引用正文被改写** | **函数级复现**：模拟签发无结果，`formatQuotedImages` 将 `<code>url(attachments/example.png)</code>` 变成 `<code>url()</code>`，无 `url()` 包裹的对照原样保留。`mail-vue/src/utils/attachment-urls.js:13,19-20,31-48` | 区分 CSS 上下文与普通文本，限制到真正的资源属性、样式和显式占位符。对代码片段、纯文本、真实内嵌图片分别验签发成功、失败与重试 |
+| **P2-03 编辑器加载失败** | **组件复现**：复用 `tests/editor-rebuild.test.mjs:72-124` 的 Vue 内存渲染器，第一次脚本触发 `error` 后关闭重开，原节点仍被保留、没有新节点，编辑器实例数 0；对照触发 `load` 才产生 1 个实例。`mail-vue/src/components/tiny-editor/index.vue:86-101` 只监听 `load` | 增加 `error` 收尾、失败节点回收和可见重试。验断网后恢复、重开及切换草稿，正文和附件不可串写 |
+| **P1-05 管理端按用户搜索失败** | **隔离 D1 复现**：`allList` 不筛用户返回 6 条；带 `userEmail` 抛 `D1_ERROR: no such column: user.email`。`views/all-email/index.vue:303-309,418-429` 将右键条件转换为 `$user`，`email-service.js:2394-2396,2457-2463` 引用未关联表；补用户信息在查询之后 | 先在用户库求匹配的用户 ID，再给列表、计数和增量应用同一范围。单库、分库、无匹配、重复翻页均不能抛 SQL 错误 |
+| **P2-04 星标与侧栏范围** | **隔离 D1 复现**：已逻辑删除的邮箱里有一封主题含 Budget 的星标邮件，空搜索返回 `[101,4]`，按主题查却 `[]`；另一个夹具可见未读 `[4,2,1]`，侧栏为 4。`star-service.js:43-74`、`email-service.js:258-265,2785-2807` | 明确侧栏是用户全部数据还是当前可见数据，再令空搜索和筛选使用同一有效邮箱口径。原 `mailbox-read.spec.js:177-182` 预期为 4，变更前应确认产品口径 |
+| **P2-05 文本匹配结果随模式而变** | **隔离 D1 复现**：同一批明文夹具，`a_b` 对 `axb` 在模式 1 命中、2 不命中；`subject:école exact:true` 对 `École` 在模式 1 不命中、2 命中。`email-service.js:104-139,267-315` | SQLite `LIKE` 的通配及非 ASCII 折叠与 JS 字面量比较不一致。统一通配符、大小写与整词语义；预筛不得错删合法候选。本对照不是对加密算法的测试 |
+
+前端探针读取实际函数与 Vue 选择逻辑，使用内存数据、模拟确认和请求，未把它们当作完整浏览器或持久化测试。表中省略目录的前端路径相对 `mail-vue/src/`，Worker 路径相对 `mail-worker/src/`。所有行号对应审计时工作区，不能直接套用至旧 HEAD。
+
+**独立 D1 复现明细**（不并入仓库测试总数）：在 B 打包完成后，临时复用 `mailbox-read.spec.js:1-52` 的隔离库与 `finally` 清理，逐条件断言而不是首错即停。14 个诊断用例均返回失败：8 个搜索、1 个用户筛选、2 个可见范围、2 个文本语义对照，共 13 个得到了上述差异；剩余 1 个回收站探针因简版夹具缺 `mail_outbound_task` 不能判定，未当产品缺陷。随后在解包完整库重新验证：在 `fullstack-smoke.mjs:282-287` 的移入、恢复之间，仅对该测试邮件增加同参数 `physical=false` 的重复动作和重读，**HTTP 200 / 业务 200，回收站仍有该 ID**。扩展版 24/24 通过且清理完成，证明的是服务端重复软删除不移除记录，并非回收站 UI 正确。
+
+| 搜索条件（6 封夹具，增量起点 100） | 列表实际 ID（降序） | 实际最新标记 | 实际增量 ID | 判定 |
+|---|---|---:|---|---|
+| `is:spam` | 102 | 106 | 106,104,101 | 标记、增量均错 |
+| `is:trash`、`global:is:trash` | 103 | 106 | 106,104,101 | 两种写法均错 |
+| `is:sent`、`from:me` | 105 | 106 | 106,104,101 | 两种写法均错 |
+| `global:Budget`、`global: Budget`、`global:subject:"Budget review"` | 106,105,104,103,102,101 | 106 | 106,104,101 | 标记正确，增量均漏 3 封 |
+
+#### 5. 本地性能与恢复
+
+同一解包 `bundleSha256`，按照 `.github/workflows/quality-gates.yml:308-366` 的 release 参数串行执行。`tests/backend-stress.mjs:231-318,352-405,461-508` 按**业务操作**计数，详情、发送重放等会有多个 HTTP 子请求；每阶段至少达目标的 75%，不得早停。五类读操作取各阶段分类 P95 的最大值，门槛 2,000 ms；登录取 5 次正常登录的最大耗时，门槛 8,000 ms。每轮 ramp-32 的 10 秒调度窗口单独要求 ≥960，不能平均。表格为**实际样本 / 最低要求**，不是成功率。
+
+| 阶段 | limited-beta（15 分钟） | capacity 第 1 轮（1 分钟） | capacity 第 2 轮（1 分钟） |
+|---|---:|---:|---:|
+| 基线 | 20 / 15 | 20 / 15 | 20 / 15 |
+| ramp-1 | 40 / 30 | 40 / 30 | 39 / 30 |
+| ramp-2 | 69 / 60 | 不适用 | 不适用 |
+| ramp-4 | **63 / 120** | 160 / 120 | **72 / 120** |
+| ramp-8 | 不适用 | 267 / 240 | **89 / 240** |
+| ramp-16 | 不适用 | **271 / 480** | **85 / 480** |
+| ramp-32 | 不适用 | **228 / 960** | **101 条记录，超时熔断，阶段未完成** |
+| 突发 | **28 / 30** | **82 / 120** | 未执行 |
+| 恢复 | 20 / 15 | 20 / 15 | 未执行 |
+| 稳态 | 7,200 / 5,400 | **707 / 1,440** | 未执行 |
+| 全部操作记录 | 7,440 = 6,513 成功 + 927 预期拒绝 | 1,795 = 1,574 成功 + 221 预期拒绝 | 406 = 328 成功 + 46 预期拒绝 + 1 超时 + 31 熔断中止 |
+| 读 P95 / 登录（ms） | **2,269.92** / 1,479.96 | **4,771.28** / 2,369.21 | 早停，无完整 SLO |
+| 过程与清理 | **失败**；进程停止、临时目录已删 | **失败**；进程停止、临时目录已删 | **失败**；进程停止、临时目录已删 |
+
+- 三轮均采到列表、侧栏、建议、账号、详情、内发、幂等重放和外发关闭 8 类样本，未记录意外 HTTP 4xx/5xx、传输或契约错误。第 2 轮 `send-replay` 有 1 次 `request_timeout`，不能说全程零错误。预期 4xx 为外发关闭的拒绝，不是实际外发。
+- 15 分钟稳态 **900.03 秒**、综合 P95/P99 **876.43/1,661.86 ms**；读峰值出现在 ramp-4 详情（8 个样本）。容量第 1 轮读峰值在突发详情（10 个样本），ramp-32 详情 P95 3,981.01 ms、重放 5,409.35 ms。建议在独占 runner 记录详情的列表预取、详情查询，以及重放多个子请求各自耗时；先区分排队与持久化开销，再优化。
+- 三轮结果为**本机门槛未通过**，不外推云上吞吐。本机曾观察到空闲物理内存不足 0.5 GiB，且部分时段有 Worker 套件、构建或专项复测并行；本次不能将差异单独归因于机器或代码。上轮 `f79e4a8` 的 1,131 / 871 不是本版本成绩，历史 `reports/final/` 的短测也不作本轮证据。
+
+**消除本轮并行任务影响的对照**：构建、Worker 测试和浏览器回归全部结束后，对同一份解包 Worker 串行追加两轮 `capacity --soak=1m`，每轮独立数据目录，不变更门槛。两轮全部阶段结束，均无意外 HTTP、传输、契约错误、熔断或超时；延迟达标，**吞吐仍不达标**。这两轮不替换原始结果。
+
+| 对照 | 操作总量 | ramp-16（≥480） | ramp-32（≥960） | 稳态（≥1,440） | 读 P95 / 登录（ms） | 判定 |
+|---|---:|---:|---:|---:|---:|---|
+| 第 1 轮 | 2,925 | **308** | **317** | 1,601 | 1,715.30 / 1,178.00 | 失败 |
+| 第 2 轮 | 2,847 | **297** | **278** | 1,556 | 1,952.78 / 1,493.04 | 失败 |
+
+全部 5 次性能运行都核对了 `processTreeStopped=true` 与 `temporaryDirectoryRemoved=true`。性能、全栈、专项诊断及 Worker 四个专用状态目录均为空；系统临时目录下 `epomail-local-*` 从开始时的 0 个恢复为 0 个，未操作用户原有 `.wrangler/state`。
+
+#### 6. 完整 CHECKLIST 与关闭条件
+
+`[x]` 只代表该行陈述的本地事项已有证据；`[ ]` 后区分失败、待验证和未执行。未执行的外部检查不计为成功。历史冻结、旧版上线和其他 SHA 的结果不能沿用。
+
+**A. 已核验的本地事项**
+
+- [x] 输入范围：比对 1,403 个原始文件、区分主仓库与独立文档站；原有变更未纳入报告提交。
+- [x] 差异检查、353 个测试及工具脚本语法、六语字典对称、引用、硬编码、登录语言检查均通过。
+- [x] 工作树检查、带基线历史检查、提交检查器自测、Gitleaks 例外指纹回归分别有结果；无敏感值写入本报告。
+- [x] 四个应用/工具目录离线锁定依赖、登录类型检查与 29 个单测、37 个新增邮件子集通过。
+- [x] Windows Node 主套件已执行；三项失败在 Linux 使用 Git 原始文件复核通过，不覆盖首轮结果。
+- [x] 两次独立构建及本地归档相同；校验 SOURCE_SHA、摘要、解包配置、Staging `--no-bundle` 试编译字节相同。
+- [x] 空库 HTTP 初始化、重复执行、站长登录、6 项设置迁移专项、关闭外发时的站内投递、8 次并发及重放、附件下载与恢复通过。
+- [x] 38 项邮箱浏览器、13 项模拟登录浏览器、草稿存储、受限文书、安全通知、公告与欢迎弹窗通过；桌面/移动截图复阅，文档站完整校验通过。
+- [x] 采用归档执行 15 分钟稳态、两轮容量及两轮串行容量对照，保留每轮样本、超时和熔断结果；五轮均核对进程停止及数据目录移除。此勾选表示已执行，**性能资格未通过**。
+
+**B. 合并前必须处理或补验**
+
+- [ ] **失败｜邮件前端、QA**：关闭 P1-01、P1-04。管理列表交叉用户同主题不连选；回收站按实际结果反馈，不得误报成功。补真实组件勾选、取消、确认、刷新断言，不能只测手工组装的会话。
+- [ ] **失败｜邮件后端、QA**：关闭 P1-02、P1-03、P1-05。8 种查询均对齐，严格明文不取密钥，管理员按用户查不报 SQL 错。纳入空结果、混合历史数据、仅新增匹配邮件、续页与轮询交错回归。
+- [ ] **失败｜测试基础设施**：同一干净环境一次跑完全部 Worker，0 失败、0 跳过、0 未处理异常，且所有临时数据库均已移除。子集通过不能替代。排查共享测试表和超时后的隔离恢复。
+- [ ] **失败｜全栈 QA**：原版隐私流程连续通过；保留 keep-alive 与禁用复用的对照，采集不含身份数据的连接生命周期和服务进程退出信息。不要给所有写请求无条件重试。
+- [ ] **失败｜性能负责人**：对同一制品在稳定独占的 runner 复跑，所有阶段 75% 线、两轮 ramp-32 各 ≥960、稳态 ≥5,400、读及登录时限、恢复和清理必须同时满足。
+- [ ] **失败｜版本负责人**：独立审阅并提交现有 22 个改动和 6 个新文件，特别是 `mail-poll-batch.js`、`mail-selection.js` 与 4 个新测试；不提交它们会使工作区与检出不一致。正式候选 `git status --porcelain` 为空，原仓 `GIT-01` 通过。
+- [ ] **失败｜历史处置负责人**：全历史 12 条记录按 RISK-17 逐项核对并关闭。验收以正式扫描结果和受限处置证据为准。
+- [ ] **待验证｜产品、前后端**：P2-01～05 明确总数、可见未读、星标、大小写和通配语义；正文中的代码样例原样保留，编辑器加载失败可重试。覆盖引用图片编辑后发送与 CID 回读。
+- [ ] **待验证｜迁移维护者**：在隔离快照补测新旧刷新列共存、两列皆缺、旧版部分列已迁移、并发初始化和失败续跑。不得用 `setting-migration` 六项推导这些场景通过。
+- [ ] **待验证｜构建维护者**：解决 Windows 路径、符号链接与 LF 兼容性，复核 Wrangler 环境提示及文档构建警告。核对过时的 URL 初始化说明：本轮验证的是 `POST /api/init` + `X-Init-Secret`，生产配置明确禁止 URL 方式，不在 URL 中放入秘密。
+- [ ] **待完善｜CI 维护者**：当前工作区 `quality-gates.yml` 显式列出 32 个 Node 测试入口中的 20 个，另 12 个涉及内容处理、深合并、邮件幂等、公告、OAuth、协作式派生、隐私就绪/设置、存储探针、标签页会话、翻译质量和本地分析助手。建议统一发现入口，按运行依赖分组；避免根目录 `pnpm test` 只跑 Worker 被当成整仓通过。
+- [ ] **未执行｜依赖与外部检查**：未向外部注册表提交三份生产依赖清单，`pnpm audit --prod --audit-level=high` 由获准的 CI 在登录、Worker、Vue 三目录独立执行。未执行要求真实配置、会改变在线数据或依赖旧环境的历史脚本，也未用本地语法检查代替它们。
+
+**C. 公开邮件公测逐门证据**（12 个必需 Gate，加每个启用的外部登录提供商）
+
+| 状态 / Gate | 负责人及补齐标准 |
+|---|---|
+| [ ] `ci` | 发布 / QA：允许的受保护分支，同一完整 SHA 最新一次 **push** 的 Quality Gates、Security Audit、Offline Secret Scanning Gate 全绿，必需步骤无跳过。记录 run、attempt、checkout；未查询远端。本地 `security.yml:3-7` 不触发 `main`，与晋级允许范围不对称；本分支属于 `release/**`，不受此差异直接影响 |
+| [ ] `credential-retirement` | 凭据负责人 / 独立复核人：受限工单、摘要、提供商、JWT、TOTP、测试凭据和既往会话处置，未结数为数字 0。未使用或校验历史材料 |
+| [ ] `artifact` | 发布 / SRE：取上述 CI 的官方归档及校验文件，核实源码、静态资源、登录、SW 和部署回执，禁止用本次夹具替换 |
+| [ ] `accounts` | 身份 / QA：两个受控账号在真实 Staging 完成注册、找回、MFA、角色、封禁与会话恢复；核实设备和操作记录，证据脱敏 |
+| [ ] `mailbox` | 邮箱 / QA：受控收发、文件夹、批量操作、分类及搜索、CID 与附件摘要、深链、幂等与队列恢复，确认两个账号的可见范围一致 |
+| [ ] `privacy` | 运营 / QA：运营主体、真实告知、同意、导出、注销和数据流核对，区分账号停用、人工审核和物理清理 |
+| [ ] `scheduler` | SRE / QA：5 分钟任务连续 3 次和夜间任务 1 次，任务恢复、告警送达、值班及回滚职责均留证 |
+| [ ] `migration` | 数据 / QA：上版隔离副本升级、重复与中断恢复，核对索引、约束、行数、附件和邮件摘要 |
+| [ ] `recovery` | SRE / 数据：分别演练 Worker 回退和 D1、KV、对象恢复；建议回退 ≤15 分钟、全量 RTO ≤60 分钟、RPO ≤15 分钟 |
+| [ ] `performance` | SRE / QA：本地门槛之外，受控 Staging 代表性负载 30 分钟，建议读 P95 ≤2 秒、登录 P95 ≤3 秒，无意外 5xx 或超时，队列 15 分钟内排空 |
+| [ ] `inbound` | 邮件运维 / QA：两个受控外部邮箱经真实 MX 入站，核对纯文本、HTML、附件、重复投递与时间 |
+| [ ] `outbound` | 邮件运维 / QA：沙箱白名单真实收到、退信、配额和禁发；核对 SPF、DKIM、DMARC 和提供商回执 |
+| [ ] `webhook` | 邮件运维 / QA：真实签名事件、重复与终态一致性；模拟事件不能替代提供商记录 |
+| [ ] `oauth:<provider>` | 身份 / QA：逐个核对实际启用集合及真实登录、回调、绑定、取消与恢复；本地拦截 API 的 13 项不代替真实 OAuth |
+
+**最终签署**：所有 Gate 均绑定同一 SHA、归档 SHA-256、证据引用、观察时间、执行人与复核人。受保护 Staging 的 Deployment ID、Version ID 与审批一致，目标版本承担 100% 流量。需独立审批并取得 `GO_PUBLIC_BETA`；验收包有效期 14 天。内部试点需另验 `pilot-isolation`，不得自动降级放行。本轮没有真实 Staging 验收、生产部署、发布标签或流量变更。
+
+#### 7. 复测入口与资料
+
+在新建干净检出、固定 Node/pnpm、安装冻结依赖和本地 Chromium 后执行。**不要在有个人开发数据的目录清空 `.wrangler/state`**。下面是主要入口；单项的结果见上表。归档复现、解包和校验按[公测制品放行规程](doc/release/PUBLIC-BETA-PROMOTION.md)执行，在启动全栈和压力脚本前将 `EPOMAIL_CANDIDATE_DIR` 指向同一已验摘要的解包目录。
+
+```sh
+node scripts/i18n-symmetry.mjs
+node scripts/i18n-audit.mjs
+node scripts/i18n-hardcoded.mjs
+node scripts/i18n-auth-locale.mjs
+node scripts/secret-scan.mjs
+node scripts/secret-scan.mjs --history --baseline .secret-scan-baseline.json
+node scripts/scan-staged-secrets.mjs --self-test
+node --test tests/gitleaks-historical-fingerprints.mjs
+pnpm --dir temp_login_ui run typecheck
+pnpm --dir temp_login_ui test
+node --test tests/*.test.mjs tests/helpers/*.test.mjs tests/test-i18n-gates.mjs
+pnpm --dir mail-worker test
+# 双构建与解包核验见放行规程。以下预检使用本地构建；不指定线上地址。
+node scripts/verify-production-readiness.mjs
+node scripts/verify-staging-config.mjs --sandbox-outbound
+node tests/oauth-bind-login-ui-e2e.mjs
+node tests/fullstack-smoke.mjs
+node tests/privacy-fullstack.mjs
+node tests/fullstack-browser-e2e.mjs
+node --test tests/compose-draft-browser.mjs
+node --test tests/restricted-notice-browser.mjs
+node tests/test-security-notices-browser.mjs
+node tests/verify-public-global-dialog.mjs
+# 仅限仓库自建的回环测试实例；每轮在新目录写入独立结果。
+node tests/backend-stress.mjs --profile=limited-beta --soak=15m --out=tests/artifacts/limited-beta.json
+node tests/backend-stress.mjs --profile=capacity --soak=1m --out=tests/artifacts/capacity-1.json
+node tests/backend-stress.mjs --profile=capacity --soak=1m --out=tests/artifacts/capacity-2.json
+```
+
+文档站在独立临时检出执行 `pnpm run validate`，避免覆盖其受版本控制的清单。签署口径见[质量工作流](.github/workflows/quality-gates.yml)、[逐门标准](doc/release/PUBLIC-BETA-EXECUTION-PLAN.md)、[运维验收](doc/public-beta-release-operations.md)、[证据判定程序](scripts/public-beta-gate.mjs)和[回滚规程](ROLLBACK-PLAN.md)。上一轮 2026-11-21 的记录保留在下方，日常索引见 [CHECKLIST.log](CHECKLIST.log)。
+
+---
+
 ### 发信派发授权、邮箱容量及加密开销（2026-11-21）
 
 `f79e4a84e9191cb60df0965ba13dab04a9a6823d` 已通过 811 项 Worker、328 项 Node、29 项登录单测、13 项登录浏览器和 32 项收件箱浏览器检查。隔离 Worker 的两轮 32 并发 10 秒分别完成 1131 和 871 次，逐轮下限 960。八类业务都有样本，两轮没有意外 HTTP、超时或协议错误。第二轮失格。两轮主机负载有差异，数据不足以把失败归因给机器。最终结果按交付包内实际源 SHA 和制品摘要核验。
