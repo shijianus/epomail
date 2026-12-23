@@ -1,3 +1,28 @@
+### 当前专案完整审计与执行复核（2026-12-24）
+
+*   **关联提交 (Git Commit)**：`b33694ff60d16119401e6c5f75f2371990aeebfa`（Short: `b33694f`）。本提交仅包含 `REPORTS.md` 与 `CHECKLIST.log`，不包含当前业务 WIP。
+*   **部署环境 (Deployment)**：仅 Windows 本地隔离 Worker / D1 / KV、127.0.0.1 浏览器、独立 EpomailDocs；未部署、未推送、无 Cloudflare Version ID。**结论：BLOCK / NO-GO**。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**：
+    - [x] 完成静态国际化、密钥扫描、配置预检、依赖审计、登录/Vue/Worker 构建及文档站验证。
+    - [x] 完成新增邮件回归、全栈冒烟、主邮箱浏览器、OAuth 登录、草稿/受限文书、安全通知、公告弹窗和隔离工具回归。
+    - [ ] 当前 22 个已修改文件与 6 个未跟踪源码/测试文件仍未冻结为候选；没有将业务 WIP 纳入本次审计文档提交。
+*   **自动化测试与核验清单 (Verification Checklist)**：
+    - [x] i18n symmetry/audit/hardcoded/auth-locale 全部通过；自定义工作树/历史 baseline secret scan 通过；官方 Gitleaks 本轮未执行，历史 12 条命中仍未核销。
+    - [x] `temp_login_ui` 类型检查、29/29 单测、构建；`mail-vue` 构建；Worker Wrangler dry-run 完成。
+    - [x] 新增邮件回归 `37/37`；UI 本地化与审计展示 `80/80`；fullstack smoke `23/23`；主邮箱浏览器 `38/38`；OAuth `13/13`；文档站 `19/19`、518 页/4172 锚点/0 断链。
+    - [ ] 根 Node `363/367`，4 项失败（Windows source-map/symlink、legacy browser timeout）；Worker 全套 `65` 文件收集，3 文件失败，4 用例失败，未形成全绿门禁。
+    - [ ] 隐私全栈业务断言通过但 Windows 进程树清理失败；`limited-beta --soak=1m` 在 ramp-4 `request_timeout`，清理字段曾为 false；capacity/15 分钟稳态未执行。
+    - [ ] 生产依赖审计失败：mail-worker 11 个漏洞（2 high），mail-vue 12 个漏洞（8 high）；未升级并完成回归前不得放行。
+    - [ ] `verify-production-readiness` 为 `8 passed / 1 failed`，失败为工作树未提交；未取得同一 SHA 的双构建、官方归档、远端 CI、受保护 Staging 和独立审批证据。
+*   **完整 CHECKLIST 与建议**：
+    - [ ] 先提交并审阅全部业务/测试改动，确认新文件进入候选，工作树清零。
+    - [ ] 修复 `mailbox-read` 搜索/最新标记/增量谓词和明文严格搜索密钥派生问题。
+    - [ ] 解决 OAuth 绑定超时、Worker `resolveId`/workerd 异常及测试隔离污染；达到 0 failed / 0 unhandled / 0 skipped。
+    - [ ] 升级并验证 `domutils`、`dompurify`、`vue-i18n`、`axios` 高危依赖。
+    - [ ] 在独占 Ubuntu 24.04 runner 重跑 15 分钟稳态、两轮 capacity、恢复与清理门禁。
+    - [ ] 安装固定版 Gitleaks，复扫全历史并逐项关闭 12 条记录；完成同 SHA 三项 push CI、官方 artifact、受保护 Staging 真实集成、回滚/恢复和独立审批。
+    - [ ] 补齐 CI 发现式根 Node 测试入口，明确 `nodejs_als`/`nodejs_compat`、Windows 路径/symlink/LF 与文档构建警告基线。
+
 ### 工作区全栈测试与公测门槛复核（2026-12-23）
 
 *   **关联提交 (Git Commit)**：`fff65bda3bb52eafa9a889679ad68366ae60a6f0`（Short: `fff65bd`），[REPORTS.md](REPORTS.md) 顶部含逐项数据、复现条件、建议、关闭条件及完整公测 CHECKLIST。

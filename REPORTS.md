@@ -9,6 +9,143 @@
 
 ---
 
+### 当前专案完整审计与执行复核（2026-12-24）
+
+- **审计结论：BLOCK / NO-GO。** 本轮完成静态门禁、依赖审计、三处构建、根目录 Node 套件、Worker 全套、隔离全栈、浏览器回归、文档站校验及短时压力验证。邮件新增回归与主要浏览器业务断言通过，但 Worker、根 Node、依赖安全、工作树冻结、隐私清理和压力门禁仍未全绿；不得合并当前 WIP、不得创建公测候选、不得部署或放行真实流量。
+- **审计基线（被测源码 HEAD）**：`da928c9bce7a5a63f238f4c634dac9a8b00919da`（Short: `da928c9`），分支 `release/2026-10-31`，本地领先 `origin/release/2026-10-31` 两个提交。
+- **本次记录提交**：`b33694ff60d16119401e6c5f75f2371990aeebfa`（Short: `b33694f`），仅包含本报告与 `CHECKLIST.log`；该 Hash 只代表审计记录，不代表业务 WIP 已通过或已发布。
+
+#### 1. 范围、环境与证据边界
+
+1. **环境**：Windows 10 x64 / Git Bash；Node `v24.14.0`；pnpm `10.34.5`；Git `2.52.0.windows.1`；GNU tar `1.35`；Vite `7.3.7`；Vitest `3.2.7`；Wrangler `4.90.0`；Playwright/Chromium 本地回归。
+2. **输入树**：审计开始时有 22 个已修改跟踪文件及 6 个未跟踪源码/测试文件（共 28 个业务/测试变更；审计过程中产生的临时目录已清理）。未跟踪文件包括 `mail-poll-batch.js`、`mail-selection.js`、`setting-migration.spec.js`、`attachment-urls.test.mjs`、`editor-rebuild.test.mjs`、`mail-list-state.test.mjs`。
+3. **执行边界**：只使用本地隔离 Worker/D1/KV、127.0.0.1、临时浏览器和独立文档站构建；未部署 Cloudflare、未调用真实生产 API、未投递真实外部邮件、未执行真实 OAuth、未执行生产迁移/回滚、未读取或改变线上数据。
+4. **结果口径**：业务断言通过不等于测试进程清理通过；分组复测、历史 SHA、上一轮报告和平台补测不得拼接为本轮全绿。Windows 的 source-map、符号链接、盘符路径和进程树问题单列为环境性证据，但仍阻断当前“完整门禁通过”声明。
+
+#### 2. 静态安全、国际化与配置门禁
+
+| 检查 | 本轮结果 | 判定 |
+|---|---|---|
+| `i18n-symmetry.mjs` | Vue 六语各 `3296` 键；Worker 六语各 `1950` 键；全部对称 | **PASS** |
+| `i18n-audit.mjs` | `2320` 个字面量引用，重复/差异/缺失均为 0；1 个动态入口已披露 | **PASS** |
+| `i18n-hardcoded.mjs` | 0 suspicious lines、0 resource failures、0 data exception failures | **PASS** |
+| `i18n-auth-locale.mjs` | 六语各 `159` 键，200 个界面字面量与 40 个间接引用全部命中；提示 11 个未静态引用的历史 `legal*` 键 | **PASS·带维护提示** |
+| `secret-scan.mjs` | 工作树跟踪文件 `1397` 个，0 命中 | **PASS（不覆盖未跟踪文件）** |
+| `secret-scan.mjs --history --baseline` | `5900` blobs，0 未豁免命中 | **PASS（自定义扫描）** |
+| `scan-staged-secrets.mjs --self-test` | 合成阳性、运行时构造、provider keypair、合法占位符测试均通过 | **PASS** |
+| 官方 Gitleaks 全历史 | 本轮未重新执行：本机未安装 Gitleaks；上一轮记录仍有 `12` 条历史命中未核销 | **BLOCK** |
+| `git diff --check` | 无空白/冲突错误；Windows 报 LF→CRLF 提示 | **PASS·带平台提示** |
+| `verify-production-readiness.mjs --json` | `8 passed / 1 failed`；唯一失败 `GIT-01`：工作树存在 28 项未提交改动 | **FAIL** |
+| `verify-staging-config.mjs --sandbox-outbound` | 沙箱静态资源隔离、外发限制和配置策略通过 | **PASS（非云端验收）** |
+
+#### 3. 生产依赖审计
+
+- **登录子应用**：`pnpm audit --prod --audit-level=high` 未发现漏洞。
+- **mail-worker**：`11` 个漏洞（`1 low / 8 moderate / 2 high`）。关键路径为 `linkedom@0.18.12 → css-select@5.2.2 → domutils@3.2.2`；报告建议将 `domutils` 升级至修复线 `>=4.1.0`，并重新验证 HTML 解析、邮件正文清理和 Worker 兼容性。
+- **mail-vue**：`12` 个漏洞（`4 moderate / 8 high`）。实际版本与修复线：`dompurify@3.4.17`（建议 `>=3.5.0`）、`vue-i18n@11.4.16` / `@intlify/*`（建议 `>=11.4.19`）、`axios@1.20.0`（建议 `>=1.21.0`）。
+- **处置要求**：不要只改 `package.json` 版本号；应在独立分支执行锁文件更新、生产依赖审计、邮件 HTML/XSS 回归、六语回归、Worker/Vue 构建和完整 E2E。高危依赖未关闭前保持 `BLOCK`。
+
+#### 4. 构建与制品验证
+
+- `temp_login_ui`：Vite 构建通过，`2016` modules，约 `50.46s`；此前类型检查和单测 `29/29` 通过。
+- `mail-vue`：Vite release 构建通过，`2636` modules，并完成登录产物复制；未见构建错误。
+- Worker Wrangler dry-run：试编译完成，但输出了多环境未指定 `--env` 警告；本地 Wrangler 还警告 `node:async_hooks` 可能需要 `nodejs_compat`。当前配置声明 `compatibility_flags = ["nodejs_als"]`，需由维护者确认 `nodejs_als` 是否足以覆盖实际运行时依赖，或在正式 Linux CI/Worker 运行时验证后消除警告。
+- 文档站 `EpomailDocs`：构建完成，`19/19` UI 测试通过，`pages=518`、`anchors-checked=4172`、`broken=0`，7 语言结构检查通过；Pagefind 索引 `252` 个文档页。构建仍报告忽略依赖 build scripts、Node `DEP0190` 及 npm 环境配置警告，未形成业务失败。
+- **未完成的正式候选制品证据**：当前工作树不干净，未能将本树视为正式候选；未取得同一 SHA 的双独立 Linux 构建、官方归档 SHA-256、解包后 Staging dry-run 字节一致和远端 CI 证明。
+
+#### 5. 自动化测试矩阵
+
+| 套件/入口 | 实际结果 | 结论与限制 |
+|---|---:|---|
+| 新增邮件回归：附件、编辑器、列表状态 | **37/37** | 通过；覆盖 0/199/200/201/401 分批、乱序响应、编辑器重建、选择和增量续拉 |
+| 登录子应用 | **29/29** | 通过；`tsc --noEmit` 通过 |
+| UI 本地化与审计展示 | **80/80** | 通过 |
+| 根目录 Node + helpers + i18n gates | **363/367，4 失败，0 跳过** | 失败为候选打包 source-map 越界、Windows symlink `EPERM`、legacy browser 服务器 `goto` 超时、恢复目录 symlink `EPERM` |
+| Worker 全套 `pnpm --dir mail-worker test` | Vitest 收集 65 文件；摘要显示 `3 failed / 1 passed`，执行用例 `59 passed / 4 failed` | 未全量完成为绿；失败含 OAuth 绑定 20s 超时、`mailbox-read` 2 项稳定失败、`mail-pipeline-convergence` `resolveId` 超时/未处理 workerd 异常 |
+| `fullstack-smoke.mjs` | **23/23** | 通过，清理完成；含冷启动、初始化幂等、站内投递、并发/重放、附件、回收恢复、会话吊销 |
+| `privacy-fullstack.mjs` | 业务断言 **11 项通过**，进程收尾失败 | 退出失败；Windows `Process-tree cleanup failed`，不能计为完整通过 |
+| `fullstack-browser-e2e.mjs` | **38/38** | 串行重跑通过且清理完成；首轮并行运行曾因进程树清理失败，串行结果为最终证据 |
+| OAuth bind/login 浏览器 | **13/13** | 通过；本地 API 拦截，不代表真实 provider 登录 |
+| 草稿与受限文书浏览器 | **2/2** | 通过 |
+| 安全通知浏览器 | 通过 | 串行运行通过；并行运行时曾因本地栈启动资源争用超时 |
+| 公告/欢迎弹窗 | 通过 | 串行运行通过 |
+| 隔离栈、负载工具、legacy 安全 | **42/42** | 通过；不替代产品全套和真实外部环境 |
+| 文档站 | **19/19，anchors 4172/4172** | 通过 |
+| `limited-beta --soak=1m` | **FAIL** | `ramp-4: request_timeout`；报告字段 `processTreeStopped=false`、`temporaryDirectoryRemoved=false`，已手工停止进程并清理专用目录 |
+| capacity 两轮 / 15 分钟稳态 | 本轮未执行 | 上一份审计仍为失败状态；需在独占 Linux runner 同一候选重验 |
+
+#### 6. 当前可确认的缺陷与风险矩阵
+
+##### P0 · 放行阻塞
+
+1. **候选冻结失败**：当前 28 项业务/测试改动未提交，且 6 个新文件不会进入干净 checkout；`GIT-01` 失败。任何“本地通过”不能代表远端候选包含这些文件。
+2. **高危生产依赖未处置**：mail-worker 与 mail-vue 均有 high 级漏洞，涉及 HTML 解析/清理、Vue I18n 和 Axios；在升级并完成安全回归前不得公测。
+3. **官方历史凭据门禁未关闭**：本轮自定义历史扫描通过，但官方 Gitleaks 未重新执行；上一轮已记录 12 条历史命中，不能由本轮 0 命中推导已处置。
+4. **同 SHA 外部放行证据缺失**：没有同一候选 SHA 的三项 push CI、官方归档、受保护 Staging、真实收发、回滚、恢复和独立审批证据。
+
+##### P1 · 功能、测试和可靠性
+
+1. **Worker 查询一致性失败**：`mail-worker/test/mailbox-read.spec.js` 稳定复现 `is:spam` 最新标记得到 `106` 而期望 `102`；列表、最新标记和增量轮询没有完全复用同一搜索谓词。`is:trash`、`is:sent`、`from:me` 与 `global:*` 必须逐一对齐。
+2. **明文严格搜索仍取密钥**：严格明文 subject 搜索的 `getUserEmailCryptoKey` 实际调用 1 次而期望 0；应将纯文本匹配与加密字段解密分开，并保留混合存量回归。
+3. **OAuth 绑定测试超时**：`oauth-identity-management` 的“同一 provider 同一账号二次绑定”在 20 秒超时；需排查测试隔离、D1/KV 状态、等待条件和服务代码的锁/重试。
+4. **Worker 运行器异常**：`mail-pipeline-convergence` 出现 `Timeout calling resolveId` 及 workerd 未处理异常；全套测试没有达到 0 failure / 0 unhandled / 0 skipped 的硬门禁。
+5. **隐私/压力测试清理失败**：Windows 进程树无法及时停止，导致临时 D1/KV 目录锁定；这可能掩盖后续测试状态污染，必须修复 harness 或在正式 Linux runner 重新证明清理字段为 true。
+6. **性能不达标**：本轮一分钟限流测试在 ramp-4 超时，不能用已完成阶段替代完整压力资格；容量和 15 分钟稳态仍需同一制品、独占环境、双轮复测。
+7. **上轮邮件风险仍需关闭**：上一份 2026-12-23 审计记录的管理端聚合多选、回收站批量反馈、管理员按用户搜索 SQL、星标/可见范围及列表计数等风险未由本轮完整业务流程重新判定为已关闭；应沿用原关闭条件，不得因 37/37 单测通过而自动销项。
+
+##### P2 · 平台、维护与体验
+
+1. Windows 候选打包/恢复用例受 source-map 盘符、8.3 路径及 symlink `EPERM` 影响；正式归档以 Ubuntu 24.04 为准，同时固定脚本 LF 并补 Windows 友好路径处理。
+2. Wrangler 本地 `node:async_hooks`、未指定 environment、文档 `DEP0190` 和 pnpm ignored build scripts 警告需要明确基线；不能笼统宣称“零警告”。
+3. `i18n-auth-locale` 报 11 个历史 `legal*` 词条无静态引用；先核对动态入口再决定删除，避免误删法务词条。
+4. CI 当前质量工作流没有用一个发现式命令覆盖所有根 Node 测试入口；`pnpm test` 也只是 Worker 套件，容易产生“整仓通过”误判。
+
+#### 7. 完整 CHECKLIST 与关闭条件
+
+`[x]` 表示本轮确有证据；`[ ]` 表示失败、待补验或未执行，不得从旧 SHA 继承。
+
+**A. 本轮已核验**
+
+- [x] 锁定审计基线、分支、Node/pnpm/Git/tar 版本和工作树边界。
+- [x] 六语言字典对称、代码引用、硬编码可见文本、登录语言门禁通过。
+- [x] 工作树自定义密钥扫描、历史 baseline 扫描、staged scanner 自测通过；未把它们写成官方 Gitleaks 通过。
+- [x] `git diff --check` 无空白/冲突错误；CRLF 平台提示已记录。
+- [x] 登录 UI 类型检查、29/29 单测和生产构建通过。
+- [x] mail-vue 生产构建通过；Worker dry-run 完成并保留运行时警告。
+- [x] 新增邮件回归 37/37、UI 本地化/审计展示 80/80 通过。
+- [x] fullstack smoke 23/23 清理完成；浏览器主流程 38/38 串行清理完成。
+- [x] OAuth 13/13、草稿/受限文书 2/2、安全通知、公告/欢迎弹窗、隔离 helper 42/42 通过。
+- [x] EpomailDocs 构建、19/19 UI、518 页/4172 锚点/0 断链、7 语言结构检查通过。
+- [x] 测试专用失败目录已在停止锁定进程后物理删除；未清空仓库已有 `.wrangler/state`。
+
+**B. 合并前必须关闭**
+
+- [ ] **失败｜版本负责人**：审阅、暂存并提交 22 个修改和 6 个新文件；新测试与被测模块必须进入同一候选 SHA；`git status --porcelain` 为空。
+- [ ] **失败｜依赖负责人**：升级/替换 mail-worker `domutils` 链和 mail-vue `dompurify`、`vue-i18n`、`axios` 高危版本，锁文件一致，三目录 `pnpm audit --prod --audit-level=high` 无 high。
+- [ ] **失败｜邮件后端**：统一列表、最新标记和增量轮询的账号、邮箱、文件夹、状态、内容谓词；关闭 `mailbox-read` 两项失败并补混合明文/加密回归。
+- [ ] **失败｜身份/测试负责人**：关闭 OAuth 二次绑定超时和 `resolveId` workerd 异常；Worker 一次全量达到 0 failed、0 unhandled、0 skipped。
+- [ ] **失败｜测试基础设施**：privacy、压力和浏览器 harness 在目标 CI 平台稳定停止进程、删除临时目录；失败时不得留下可复用状态。
+- [ ] **失败｜性能负责人**：同一候选在独占 Linux runner 完成 15 分钟稳态、两轮 capacity、完整 ramp-32、恢复和清理门槛；记录 P95、超时、熔断和预期拒绝。
+- [ ] **失败｜安全负责人**：安装固定版官方 Gitleaks，复跑 `--all` 历史扫描并逐条处置 12 条既有命中；受限工单未结数为数字 0。
+- [ ] **待验证｜发布负责人**：双独立构建、候选 tar SHA-256、解包 Staging dry-run、`SOURCE_SHA` 和官方 CI artifact 必须绑定同一 SHA。
+- [ ] **未执行｜外部 QA/SRE**：受保护 Staging 真实账号、真实 OAuth、入站/外发/Webhook/Cron、备份恢复、回滚、告警值班及独立审批。
+- [ ] **待完善｜CI 维护者**：增加统一 `test:all`/发现式 Node 入口；将未列入 Quality Gates 的根测试纳入正式门禁，避免根 `pnpm test` 被误作全仓测试。
+- [ ] **待完善｜平台维护者**：处理 `nodejs_als`/`nodejs_compat` 运行时警告、Windows 路径/symlink/LF 差异和文档构建警告基线。
+
+#### 8. 建议执行顺序
+
+1. 先停止当前候选晋级；不要在当前 WIP 目录部署或清空状态库。
+2. 审阅并提交全部业务/测试改动，确认 6 个未跟踪文件确实属于候选；把审计临时输出目录加入忽略或移出仓库。
+3. 在干净检出、Ubuntu 24.04、固定 Node/pnpm 和官方 Gitleaks 上重新执行静态、依赖、Worker、根 Node、双构建和候选归档。
+4. 先修复 `mailbox-read` 搜索范围、明文严格搜索和 OAuth/Worker 测试隔离，再重跑同一 SHA 的全栈/浏览器。
+5. 依赖升级后补 HTML 清理、邮件正文、Vue I18n、Axios 取消/重试和六语回归，不接受仅 `pnpm audit` 数字下降。
+6. 在所有测试结束后独占运行性能与恢复；只有 `processTreeStopped=true`、`temporaryDirectoryRemoved=true` 才算清理通过。
+7. 完成官方历史凭据处置、三项同 SHA push CI、官方归档和受保护 Staging 全部 Gate，取得独立审批后才重新裁决公测。
+
+**最终裁决：当前专案继续保持 `BLOCK / NO-GO`。** 本轮证明了许多本地业务路径可运行，但没有证明当前工作树是可发布候选，也没有证明依赖、Worker 全套、性能、历史凭据和真实 Staging 门禁已关闭。
+
+---
+
 ### 当前工作区全栈测试、邮件操作与公测放行复核（2026-12-23）
 
 - **关联提交 (Git Commit) · 专项报告正文**：`fff65bda3bb52eafa9a889679ad68366ae60a6f0`（Short: `fff65bd`），仅文档，非业务源码或发布版本。执行索引：[CHECKLIST.log](CHECKLIST.log)。
