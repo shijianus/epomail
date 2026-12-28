@@ -20,6 +20,9 @@ import { maintainOutboundTasks } from './service/mail-outbound-service.js';
 import { clearNoOne } from './service/mail-lifecycle-service.js';
 import forwardService from './service/mail-forward-service.js';
 import { readAuthorizedSession } from './utils/session-auth-store.js';
+import {
+	observeTransport, purgeTransportChecks, transportEnabled, TRANSPORT_OBSERVATION, TRANSPORT_PATH
+} from './service/transport-security-service.js';
 
 function scheduledTimingSafeEqual(a, b) {
 	if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -228,9 +231,11 @@ export default {
 		}
 
 		if (url.pathname.startsWith('/api/')) {
+			const requestEnv = url.pathname === `/api${TRANSPORT_PATH}` && transportEnabled(env)
+				? { ...env, [TRANSPORT_OBSERVATION]: observeTransport(req, env) } : env;
 			url.pathname = url.pathname.replace('/api', '')
 			req = new Request(url.toString(), req)
-			return withSecurityHeaders(await app.fetch(req, env, ctx), req);
+			return withSecurityHeaders(await app.fetch(req, requestEnv, ctx), req);
 		}
 
 		if (
@@ -339,6 +344,9 @@ export default {
 				if (!r.meta?.changes) break;
 			}
 		});
+		if (c?.cron === '0 16 * * *') {
+			await run('transport_check_retention', () => purgeTransportChecks({ env }));
+		}
 		if (c?.cron === '*/30 * * * *') {
 			await run('analytics', () => analysisService.refreshEchartsCache({ env }));
 		} else {

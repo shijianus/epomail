@@ -14,6 +14,29 @@ import { ensureUserSessionTable } from '../utils/session-auth-store.js';
 import { ensureSessionRevocationSchema } from '../utils/session-revocation.js';
 import { ensureStorageProbeHistory } from '../utils/storage-probe-history.js';
 
+const ATTACHMENT_REF_COLUMN = `object_ref TEXT CHECK (
+	(storage_format = 'legacy' AND object_ref IS NULL) OR
+	(storage_format <> 'legacy' AND object_ref IS NOT NULL AND length(object_ref) BETWEEN 1 AND 128)
+)`;
+const ATTACHMENT_OBJECT_TABLE = `CREATE TABLE IF NOT EXISTS attachment_object (
+	object_ref TEXT NOT NULL CHECK (length(object_ref) BETWEEN 1 AND 128),
+	generation INTEGER NOT NULL CHECK (typeof(generation) = 'integer' AND generation > 0),
+	user_id INTEGER NOT NULL CHECK (typeof(user_id) = 'integer' AND user_id > 0),
+	account_id INTEGER NOT NULL CHECK (typeof(account_id) = 'integer' AND account_id > 0),
+	backend TEXT NOT NULL CHECK (backend IN ('KV','R2','S3','USER_S3')),
+	physical_key TEXT NOT NULL UNIQUE CHECK (physical_key GLOB 'attachment-objects/*' AND length(physical_key) <= 256),
+	format TEXT NOT NULL CHECK (length(format) BETWEEN 1 AND 32 AND format <> 'legacy'),
+	kid TEXT NOT NULL CHECK (length(kid) BETWEEN 1 AND 64),
+	wrapped_dek TEXT NOT NULL CHECK (length(wrapped_dek) BETWEEN 1 AND 256),
+	iv TEXT NOT NULL CHECK (length(iv) BETWEEN 1 AND 64),
+	plain_bytes INTEGER NOT NULL CHECK (typeof(plain_bytes) = 'integer' AND plain_bytes >= 0),
+	stored_bytes INTEGER NOT NULL CHECK (typeof(stored_bytes) = 'integer' AND stored_bytes > plain_bytes),
+	state TEXT NOT NULL CHECK (state IN ('staged','active','superseded','pending_cleanup')),
+	created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	cleanup_at TEXT,
+	PRIMARY KEY (object_ref, generation)
+)`;
+
 function timingSafeEqual(a, b) {
 	if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
 	let diff = 0;
@@ -132,12 +155,28 @@ const dbInit = {
 		await this.v3_30DB(c);
 		await this.v3_31DB(c);
 		await this.v3_32DB(c);
+		await this.v3_33DB(c);
 		await settingService.refresh(c);
 		const generatedAdminPassword = c.get('generatedAdminPassword');
 		if (generatedAdminPassword) {
 			return c.text(`success\nInitial admin password: ${generatedAdminPassword}\nChange it immediately after login.`);
 		}
 		return c.text('success');
+	},
+
+	async v3_33DB(c) {
+		const db = getMailDb(c);
+		await addMissingColumns(db, 'attachments', [
+			"ALTER TABLE attachments ADD COLUMN storage_format TEXT NOT NULL DEFAULT 'legacy'",
+			`ALTER TABLE attachments ADD COLUMN ${ATTACHMENT_REF_COLUMN}`
+		]);
+		await db.batch([
+			db.prepare(ATTACHMENT_OBJECT_TABLE),
+			db.prepare('CREATE INDEX IF NOT EXISTS idx_attachments_object_ref ON attachments(object_ref)'),
+			db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_attachment_object_active ON attachment_object(object_ref) WHERE state='active'"),
+			db.prepare('CREATE INDEX IF NOT EXISTS idx_attachment_object_cleanup ON attachment_object(state, cleanup_at)'),
+			db.prepare('CREATE INDEX IF NOT EXISTS idx_attachment_object_kid ON attachment_object(kid, state)')
+		]);
 	},
 
 	async v3_32DB(c) {
@@ -1995,6 +2034,8 @@ const dbInit = {
 				email_id INTEGER NOT NULL,
 				account_id INTEGER NOT NULL,
 				key TEXT NOT NULL,
+				storage_format TEXT NOT NULL DEFAULT 'legacy',
+				${ATTACHMENT_REF_COLUMN},
 				filename TEXT,
 				mime_type TEXT,
 				size INTEGER,
@@ -2046,6 +2087,9 @@ const dbInit = {
 				is_del INTEGER DEFAULT 0 NOT NULL
 			)
 		`).run();
+
+		// The reference index must wait for v3_33DB on a pre-existing attachments table.
+		await mailDb.prepare(ATTACHMENT_OBJECT_TABLE).run();
 
 		// 初始化用户与配置域表结构 (User DB)
 		await userDb.prepare(`

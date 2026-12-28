@@ -9,9 +9,11 @@ import userContext from '../security/user-context';
 import constant from '../const/constant';
 import legalPolicyService from '../service/legal-policy-service.js';
 import { readJsonObject } from '../utils/request-body.js';
+import { transportEnabled } from '../service/transport-security-service.js';
 
 app.get('/my/loginUserInfo', async (c) => {
 	const user = await userService.loginUserInfo(c, userContext.getUserId(c), userContext.getLoginEmail(c));
+	if (transportEnabled(c.env)) user.transportInfoEnabled = true;
 	return c.json(result.ok(user));
 });
 

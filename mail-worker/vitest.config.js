@@ -68,6 +68,7 @@ export default defineWorkersConfig({
 				// The isolated config dir ensures Wrangler cannot see project secrets.
 				wrangler: { configPath: tempConfigPath },
 					miniflare: {
+						r2Buckets: ['ATTACHMENT_TEST_R2'],
 						d1Databases: {
 							NOTICE_USER_DB: { id: '00000000-0000-4000-8000-000000000011' },
 							NOTICE_MAIL_DB: { id: '00000000-0000-4000-8000-000000000012' }

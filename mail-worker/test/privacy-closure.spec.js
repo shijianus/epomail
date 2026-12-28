@@ -61,6 +61,7 @@ const emailSql = `CREATE TABLE IF NOT EXISTS email (
 )`;
 const attachmentSql = `CREATE TABLE IF NOT EXISTS attachments (
  att_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, email_id INTEGER NOT NULL, account_id INTEGER NOT NULL, key TEXT NOT NULL,
+ storage_format TEXT NOT NULL DEFAULT 'legacy', object_ref TEXT,
  filename TEXT, mime_type TEXT, size INTEGER, status TEXT NOT NULL DEFAULT '0', type INTEGER NOT NULL DEFAULT 0,
  disposition TEXT, related TEXT, content_id TEXT, encoding TEXT, create_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 )`;

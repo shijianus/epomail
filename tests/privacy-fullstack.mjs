@@ -38,6 +38,9 @@ async function request(base, path, { token, method = 'GET', body, headers = {} }
       method,
       headers: {
         ...headers,
+        // On Windows the local prebuilt workerd can reset a reused loopback
+        // socket mid-suite. Use fresh connections; never replay a mutation.
+        ...(process.platform === 'win32' && process.env.EPOMAIL_CANDIDATE_DIR ? { Connection: 'close' } : {}),
         ...(token ? { Authorization: token } : {}),
         ...(body ? { 'Content-Type': 'application/json' } : {})
       },

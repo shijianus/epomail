@@ -82,6 +82,11 @@
           </div>
         </div>
       </div>
+      <section v-if="transportChecks" class="transport-checks">
+        <strong>{{ $t('transportSamples', { day: transportChecks.day, count: formatAnalysisInteger(transportChecks.H + transportChecks.C + transportChecks.U) }) }}</strong>
+        <span>{{ $t('transportCoverage', { rate: sampleRate(transportChecks.coverage) }) }}</span>
+        <span>{{ $t('transportUnknownRate', { rate: sampleRate(transportChecks.unknownRate) }) }}</span>
+      </section>
       <div class="picture">
         <div class="picture-item">
           <div class="title" style="display: flex;justify-content: space-between;">
@@ -158,6 +163,8 @@ const formatAnalysisDate = value => formatUiDate(value, locale.value, {month: 'n
 const formatAnalysisCompact = value => formatUiNumber(value, locale.value, {notation: 'compact', maximumFractionDigits: 2});
 const uiStore = useUiStore()
 const checkedSourceType = ref('sender')
+const transportChecks = ref(null)
+const sampleRate = value => value == null ? t('transportNoSamples') : formatUiNumber(value, locale.value, {style: 'percent', maximumFractionDigits: 1})
 const receiveTotal = ref(0)
 const sendTotal = ref(0)
 const interceptRate = ref(0)
@@ -246,6 +253,7 @@ onMounted(() => {
       analysisLoading.value = false;
       return;
     }
+    transportChecks.value = data.transportChecks || null
     receiveTotal.value = data.numberCount.receiveTotal || 0
     sendTotal.value = data.numberCount.sendTotal || 0
     userTotal.value = data.numberCount.userTotal || 0
@@ -1109,6 +1117,17 @@ function createAiModelPie() {
     margin-left: 15px;
     font-size: 18px;
     font-weight: 500;
+  }
+
+  .transport-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    padding: 16px 20px;
+    border: 1px solid var(--el-border-color);
+    border-radius: 8px;
+    background: var(--el-bg-color);
+    overflow-wrap: anywhere;
   }
 
   .number {

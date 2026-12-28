@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS attachments (
 	email_id INTEGER NOT NULL,
 	account_id INTEGER NOT NULL,
 	key TEXT NOT NULL,
+	storage_format TEXT NOT NULL DEFAULT 'legacy', object_ref TEXT,
 	filename TEXT,
 	mime_type TEXT,
 	size INTEGER,

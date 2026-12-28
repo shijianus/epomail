@@ -37,6 +37,8 @@
       </div>
     </div>
 
+    <TransportSecurity v-if="userStore.user.transportInfoEnabled === true" :key="userStore.user.userId" />
+
     <!-- Section 2: Google-Style 2-Step Verification Center -->
     <div class="container two-factor-center" id="totp" v-if="totpStatus.globalEnabled">
       <div class="title">{{ $t('twoFactorCenter') }}</div>
@@ -827,6 +829,7 @@ import QRCode from 'qrcode';
 import { clearCurrentSession } from '@/utils/device-privacy.js';
 import { deferForcedLogout } from '@/utils/auth.js';
 import { normalizeUiLocale, formatUiDate } from '@/utils/ui-locale.js';
+import TransportSecurity from './TransportSecurity.vue';
 
 const { t } = useI18n()
 const route = useRoute()

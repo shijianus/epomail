@@ -2,6 +2,8 @@
 # 复制本文件为 .dev.vars 并填入真实值 (.dev.vars 已被 .gitignore 排除，不会提交到仓库)
 # wrangler dev 会自动加载 .dev.vars 中的变量注入 env.*
 #
+# 只读连接安全卡片与匿名检查样本；模拟环境固定为未知且不计数
+TRANSPORT_INFO_ENABLED=false
 # JWT 签名密钥 (任意强随机字符串；同时也是 /init/<secret> 初始化门禁的默认值)
 jwt_secret=<your-strong-random-secret>
 # TOTP 两步验证密钥加密主键 (建议 32 字节以上强随机字符串)
@@ -22,3 +24,5 @@ CORS_ORIGINS=
 email_enc_key=<your-optional-email-encryption-key>
 # 可选：BYO S3 凭据独立 AEAD 加密主键（生产强建议单独配置）
 storage_enc_key=<your-optional-byo-storage-encryption-key>
+# 可选：仅用于普通附件只读解包。独立 Worker Secret，JSON 数组；每个版本使用不同的随机 32 字节标准 Base64 主密钥。
+# attachment_keyring='[{"kid":"<version>","kekB64":"<base64-encoded-32-random-bytes>"}]'

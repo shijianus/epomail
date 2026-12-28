@@ -80,7 +80,7 @@ export function localEnvironment(directory, source = process.env) {
 	};
 }
 
-export async function writeLocalConfig(directory, workerDir, assetsDir = path.join(workerDir, 'dist'), workerEntry = path.join(workerDir, 'src/index.js'), prebuilt = false, profileRequests = false, enablePatIssuance = false) {
+export async function writeLocalConfig(directory, workerDir, assetsDir = path.join(workerDir, 'dist'), workerEntry = path.join(workerDir, 'src/index.js'), prebuilt = false, profileRequests = false, enablePatIssuance = false, enableTransportInfo = false) {
 	const secrets = {
 		jwt_secret: randomBytes(32).toString('base64url'),
 		totp_enc_key: randomBytes(32).toString('base64'),
@@ -132,6 +132,7 @@ export async function writeLocalConfig(directory, workerDir, assetsDir = path.jo
 			DEV: 'true',
 			ENVIRONMENT: 'smoke',
 			...(enablePatIssuance ? { ENABLE_PAT_ISSUANCE: 'true' } : {}),
+			...(enableTransportInfo ? { TRANSPORT_INFO_ENABLED: 'true' } : {}),
 			EMAIL_OUTBOUND_ENABLED: 'false',
 			OUTBOUND_WHITELIST_ENFORCE: 'true',
 			OUTBOUND_WHITELIST: '',
@@ -331,6 +332,7 @@ export async function startLocalStack({
 	workerEntry = process.env.EPOMAIL_CANDIDATE_DIR ? path.resolve(process.env.EPOMAIL_CANDIDATE_DIR, 'bundle/index.js') : path.join(workerDir, 'src/index.js'),
 	profileRequests = false,
 	enablePatIssuance = false,
+	enableTransportInfo = false,
 	startupTimeoutMs = 180000
 } = {}) {
 	let directory, child, state, stopPromise;
@@ -395,7 +397,7 @@ export async function startLocalStack({
 		const runtimeEntry = path.resolve(helperDir, 'local-stack-runtime.mjs');
 		await fs.mkdir(os.tmpdir(), { recursive: true });
 		directory = await fs.mkdtemp(path.join(os.tmpdir(), 'epomail-local-'));
-		const config = await writeLocalConfig(directory, workerDir, assetsDir, workerEntry, Boolean(process.env.EPOMAIL_CANDIDATE_DIR), profileRequests, enablePatIssuance);
+		const config = await writeLocalConfig(directory, workerDir, assetsDir, workerEntry, Boolean(process.env.EPOMAIL_CANDIDATE_DIR), profileRequests, enablePatIssuance, enableTransportInfo);
 		secrets = config.secrets;
 		controller.signal.throwIfAborted();
 		child = spawn(process.execPath, [

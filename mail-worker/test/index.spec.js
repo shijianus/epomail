@@ -16,7 +16,25 @@ const CREATE_USER = `CREATE TABLE IF NOT EXISTS user (
 beforeAll(async () => {
 	await ensureOtcTable(env.db);
 	await env.db.prepare(CREATE_USER).run();
+	await env.db.prepare(`CREATE TABLE attachments (
+		att_id INTEGER PRIMARY KEY, user_id INTEGER, email_id INTEGER, account_id INTEGER, key TEXT,
+		filename TEXT, mime_type TEXT, content_id TEXT, disposition TEXT,
+		storage_format TEXT NOT NULL DEFAULT 'legacy', object_ref TEXT
+	)`).run();
 });
+
+async function withLegacyAttachment(run) {
+	const key = `attachments/${crypto.randomUUID()}.txt`;
+	const content = crypto.randomUUID();
+	try {
+		await env.db.prepare('INSERT INTO attachments (user_id,email_id,account_id,key) VALUES (1,1,1,?)').bind(key).run();
+		await env.kv.put(key, content, { metadata: { contentType: 'text/plain' } });
+		const signedUrl = await buildSignedObjectUrl({ env }, key, { userId: 1, ttlSeconds: 60 });
+		await run(signedUrl, content);
+	} finally {
+		await Promise.all([env.db.prepare('DELETE FROM attachments WHERE key=?').bind(key).run(), env.kv.delete(key)]);
+	}
+}
 
 describe('Public object storage isolation', () => {
 	async function cleanup() {
@@ -76,18 +94,13 @@ describe('Public object storage isolation', () => {
 		expect(await viaDirect.text()).not.toContain('hello attachment');
 	});
 
-	it('serves explicitly allow-listed object keys through a signed capability', async () => {
-		await env.kv.put('attachments/test-secret.txt', 'hello attachment', {
-			metadata: { contentType: 'text/plain' }
-		});
-
-		const signedUrl = await buildSignedObjectUrl({ env }, 'attachments/test-secret.txt', { userId: 1, ttlSeconds: 60 });
+	it('serves explicitly allow-listed object keys through a signed capability', () => withLegacyAttachment(async (signedUrl, content) => {
 		const response = await SELF.fetch(`http://example.com/api${signedUrl}`);
 		expect(response.status).toBe(200);
-		expect(await response.text()).toBe('hello attachment');
+		expect(await response.text()).toBe(content);
 		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
-		expect(response.headers.get('Cache-Control')).toBe('no-store');
-	});
+		expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+	}));
 
 	it('rejects tampered signatures, keys and expiry parameters', async () => {
 		await env.kv.put('attachments/test-secret.txt', 'hello attachment', {
@@ -131,19 +144,14 @@ describe('Public object storage isolation', () => {
 		}
 	});
 
-	it('serves a signed capability on the origin-relative /oss route the browser uses', async () => {
-		await env.kv.put('attachments/root-route.txt', 'root-route-secret', {
-			metadata: { contentType: 'text/plain' }
-		});
-		const signedUrl = await buildSignedObjectUrl({ env }, 'attachments/root-route.txt', { userId: 1, ttlSeconds: 60 });
-
+	it('serves a signed capability on the origin-relative /oss route the browser uses', () => withLegacyAttachment(async (signedUrl, content) => {
 		// Batch signing returns exactly this shape and mail-vue consumes it as a
 		// bare <img src>/<a href>, i.e. without an /api prefix.
 		const response = await SELF.fetch(`http://example.com${signedUrl}`);
 		expect(response.status).toBe(200);
-		expect(await response.text()).toBe('root-route-secret');
+		expect(await response.text()).toBe(content);
 		expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
-	});
+	}));
 
 	it('keeps the root /oss route closed to unsigned and control keys', async () => {
 		await env.kv.put('attachments/root-unsigned.txt', 'unsigned-secret', {

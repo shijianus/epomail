@@ -9,6 +9,27 @@ import { safeObjectHeaders } from '../utils/object-response.js';
 import safeLogger from '../utils/safe-logger.js';
 import { decryptByoStorageConfig } from '../utils/storage-credential-crypto.js';
 import byoStorageMigrationService from './byo-storage-migration-service.js';
+import { readAttachment } from './attachment-protection-service.js';
+
+async function getLegacyObject(c, safeKey, userId) {
+	const resolved = await r2Service.resolveStorage(c, userId);
+	if (resolved.type === 'KV') return kvObjService.getObj(c, safeKey);
+	if (resolved.type === 'R2') return c.env.r2.get(safeKey);
+	if (resolved.type === 'S3' || resolved.type === 'USER_S3') return s3Service.getObj(c, safeKey, resolved.config);
+}
+
+// Called only with a validated private locator, never with a URL parameter.
+async function openProtectedStream(c, backend, physicalKey, userId) {
+	if (backend === 'KV') return c.env.kv.get(physicalKey, { type: 'stream' });
+	if (backend === 'R2') return (await c.env.r2.get(physicalKey))?.body;
+	if (backend === 'S3' || backend === 'USER_S3') {
+		// Strict owner lookup also suppresses lazy BYO credential rewrites.
+		const resolved = await r2Service.resolveStorage(c, userId, { forDeletion: true });
+		if (resolved.type !== backend) throw new Error();
+		return (await s3Service.getObj(c, physicalKey, resolved.config)).body;
+	}
+	throw new Error();
+}
 
 function requireInboundRawObjectKey(key) {
 	if (typeof key !== 'string' || key !== key.trim() || !/^(?:attachments\/mail-raw-|mail-raw\/inbound\/)[a-f0-9]{64}\.enc$/.test(key)) {
@@ -139,15 +160,9 @@ const r2Service = {
 		if (!safeKey) {
 			return null;
 		}
-		const resolved = await this.resolveStorage(c, userId);
-
-		if (resolved.type === 'KV') {
-			return await kvObjService.getObj(c, safeKey);
-		} else if (resolved.type === 'R2') {
-			return await c.env.r2.get(safeKey);
-		} else if (resolved.type === 'S3' || resolved.type === 'USER_S3') {
-			return await s3Service.getObj(c, safeKey, resolved.config);
-		}
+		// Legacy copy/send callers must not turn protected input into a new plain object.
+		if (safeKey.startsWith('attachments/')) await readAttachment(c, safeKey, userId);
+		return getLegacyObject(c, safeKey, userId);
 	},
 
 	// Recovery objects are internal and must never enter the public OSS key policy.
@@ -189,7 +204,16 @@ const r2Service = {
 	},
 
 	async toObjResponse(c, key, userId = null, filename = null) {
-		const obj = await this.getObj(c, key, userId);
+		const safeKey = normalizeObjectKey(key);
+		if (!safeKey) return null;
+		if (safeKey.startsWith('attachments/')) {
+			const read = await readAttachment(c, safeKey, userId,
+				(backend, physicalKey) => openProtectedStream(c, backend, physicalKey, userId)).catch(() => null);
+			if (!read) return null;
+			if (read.response) return read.response;
+			filename ||= read.filename;
+		}
+		const obj = await getLegacyObject(c, safeKey, userId);
 		if (!obj) {
 			return null;
 		}
@@ -197,7 +221,7 @@ const r2Service = {
 		// R2 returns an object with httpMetadata, KV/S3 return a Response. In
 		// both cases the stored Content-Type is untrusted and must not be echoed
 		// as-is. Cache policy is keyed off the namespace, not stored metadata.
-		const isPublic = key.startsWith('static/');
+		const isPublic = safeKey.startsWith('static/');
 		if (obj instanceof Response) {
 			return new Response(obj.body, {
 				headers: safeObjectHeaders({
@@ -226,8 +250,6 @@ const r2Service = {
 		if (!safeKey) {
 			return null;
 		}
-		const resolved = await this.resolveStorage(c, userId);
-
 		// User-supplied attachments must always pass through the Worker's
 		// Content-Type/Disposition sanitizer. A direct S3/B2 presigned URL would
 		// serve the stored text/html + inline metadata unmodified. The worker URL
@@ -237,6 +259,7 @@ const r2Service = {
 			return await buildSignedObjectUrl(c, safeKey, { userId, ttlSeconds: 300 });
 		}
 
+		const resolved = await this.resolveStorage(c, userId);
 		if (resolved.type === 'S3' || resolved.type === 'USER_S3') {
 			try {
 				const directUrl = await s3Service.getPresignedDownloadUrl(c, safeKey, resolved.config, filename, 3600);

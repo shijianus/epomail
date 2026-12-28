@@ -220,7 +220,10 @@ jobs:
       - name: Worker dependency security audit
         run: pnpm --dir mail-worker audit --registry=https://registry.npmjs.org --prod --audit-level=high
 
-      - name: Worker test suite
+      - name: PQC interoperability readiness (offline, no product enrollment)
+        run: node --test tests/pqc-interop.test.mjs
+
+      - name: Worker test suite (includes transport-security and attachment-protection)
         run: pnpm --dir mail-worker test
 
       - name: JWT verification key rotation and request isolation
@@ -289,6 +292,7 @@ jobs:
       - name: Full-stack browser regression (extracted candidate)
         run: |
           node tests/fullstack-browser-e2e.mjs
+          node tests/transport-browser-e2e.mjs
           node --test tests/compose-draft-browser.mjs
           node --test tests/restricted-notice-browser.mjs
           node tests/test-security-notices-browser.mjs

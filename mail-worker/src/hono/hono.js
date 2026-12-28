@@ -4,6 +4,7 @@ const app = new Hono();
 import result from '../model/result';
 import { cors } from 'hono/cors';
 import safeLogger from '../utils/safe-logger';
+import { TRANSPORT_PATH } from '../service/transport-security-service.js';
 
 const OAUTH_CORS_PATHS = new Set([
 	'/oauth/token',
@@ -58,7 +59,8 @@ app.use('*', cors({
 // an intermediary or the browser cache them.
 app.use('*', async (c, next) => {
 	await next();
-	c.header('Cache-Control', 'no-store');
+	const privateResponse = c.req.path === TRANSPORT_PATH || c.res.headers.get('Cache-Control') === 'private, no-store';
+	c.header('Cache-Control', privateResponse ? 'private, no-store' : 'no-store');
 });
 
 export const errorHandler = (err, c) => {

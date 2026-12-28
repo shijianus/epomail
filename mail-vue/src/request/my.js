@@ -5,6 +5,10 @@ export function loginUserInfo() {
     return http.get('/my/loginUserInfo')
 }
 
+export function getTransportSecurity(signal) {
+    return http.get('/my/transport-security', { noMsg: true, signal })
+}
+
 export function resetPassword(currentPassword, password) {
     return http.put('/my/resetPassword', {currentPassword, password})
 }
