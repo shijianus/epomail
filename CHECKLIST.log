@@ -1,3 +1,18 @@
+### Epomail 后量子密码与站内加密邮件开发企划（2026-12-28）
+
+*   **关联提交 (Git Commit)**：`1f3dfed690911016253701e898a2e8d09bd13cf7`（Short: `1f3dfed`）。
+*   **部署环境 (Deployment)**：本地文档与当前应用的隔离基线核验。未变更业务代码、数据库或云端配置，未推送、未部署；不改变现有公测放行结论。
+*   **功能需求与变更清单 (Changes & Feature Alignment)**：
+    - [x] [开发企划案](doc/epomail-pqc-development-plan.md) 区分实际 TLS 协商、普通附件服务端保护、可选的一对一站内端到端加密。明确密钥核对与恢复、混合收件阻断、双库提交与对账、迁移、灰度和回退边界。
+    - [x] 拆分 13 张工单，定义 12 个拟建接口、38 个待实现验收用例；先做 T1、A1、E0，标准库互通与恢复验证未通过不得开放加密信。
+*   **自动化测试与核验清单 (Verification Checklist)**：
+    - [x] Pandoc GFM / HTML 解析、17 张表格、13 个目录锚点、44 个仓库链接、15 个公开参考链接、JSON 示例、工单与用例映射及人日合计核对通过。
+    - [x] 六语言 symmetry / audit / hardcoded / auth-locale 四项通过，登录词典有 11 个未引用项提示。Git 内置暂存检查通过，未安装 Gitleaks，非完整凭据扫描。
+    - [x] 首次隔离构建受 Windows 短路径影响；改用规范路径后登录页 Vite 20.85 s、Vue 1m 3s、隔离 Worker dry-run 通过。现有应用全栈冒烟 27/27、源码运行器隐私 11/11、浏览器 79/79 通过并完成清理。
+    - [x] 隔离预编译 Worker 的浏览器首轮 `/login/` 出现 `ERR_TIMED_OUT`；中间一次副本缺 `login/index.html` 未执行。校验完整页面制品后重跑 79/79，通过并清理临时副本。
+    - [ ] 预编译 Worker 的 `tests/privacy-fullstack.mjs:142` 在前 9 项通过后，`GET /api/account/list` 多次出现 `read ECONNRESET`，独立复跑仍复现。源码版通过不替代预编译版；未修改应用或测试来处理此问题。
+    - [ ] 本次只交付企划；新增功能、PQC 互操作、真实边缘和受保护 Staging 证据须在实施阶段另验，不以基线测试代签。
+
 ### 当前专案完整审计与执行复核（2026-12-24）
 
 *   **关联提交 (Git Commit)**：`40d23fbb39f7de128c22cae7c393f0d61242c385`（Short: `40d23fb`）。本提交仅包含 `REPORTS.md` 与 `CHECKLIST.log`，不包含当前业务 WIP。
