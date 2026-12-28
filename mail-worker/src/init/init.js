@@ -424,26 +424,24 @@ const dbInit = {
 
 			for (const defRole of standardRoles) {
 				try {
-					let existing = await userDb.prepare(`SELECT * FROM role WHERE role_code = ? OR name = ? LIMIT 1`).bind(defRole.roleCode, defRole.name).first();
-					if (!existing) {
-						const insRes = await userDb.prepare(`
-							INSERT INTO role (
-								name, key, description, ban_email, ban_email_type, avail_domain,
-								sort, is_default, send_count, send_type, account_count,
-								storage_quota_mb, allow_attachment, role_code, tag_text, tag_color
-							) VALUES (?, ?, ?, '', 0, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-						`).bind(
-							defRole.name, defRole.key, defRole.description,
-							defRole.sort, defRole.isDefault, defRole.sendCount, defRole.sendType, defRole.accountCount,
-							defRole.storageQuotaMb, defRole.allowAttachment, defRole.roleCode,
-							defRole.tagText, defRole.tagColor
-						).run();
-
-						const roleId = insRes.meta?.last_row_id;
-						if (roleId) {
-							await this.assignRolePerms(userDb, roleId, defRole.permKeys);
-						}
-					} else if (!existing.role_code || existing.role_code === 'custom') {
+					// KV is a completion hint, not a lock. Make the existence check part
+					// of the D1 write, then use the winning row even on a concurrent seed.
+					await userDb.prepare(`
+						INSERT INTO role (
+							name, key, description, ban_email, ban_email_type, avail_domain,
+							sort, is_default, send_count, send_type, account_count,
+							storage_quota_mb, allow_attachment, role_code, tag_text, tag_color
+						) SELECT ?, ?, ?, '', 0, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+						WHERE NOT EXISTS (SELECT 1 FROM role WHERE role_code = ? OR name = ?)
+					`).bind(
+						defRole.name, defRole.key, defRole.description,
+						defRole.sort, defRole.isDefault, defRole.sendCount, defRole.sendType, defRole.accountCount,
+						defRole.storageQuotaMb, defRole.allowAttachment, defRole.roleCode,
+						defRole.tagText, defRole.tagColor, defRole.roleCode, defRole.name
+					).run();
+					const existing = await userDb.prepare(`SELECT role_id, role_code FROM role WHERE role_code = ? OR name = ? LIMIT 1`)
+						.bind(defRole.roleCode, defRole.name).first();
+					if (!existing.role_code || existing.role_code === 'custom') {
 						// v1_1DB 预插入的遗留「普通用户」行尚无标准 role_code，在此原位对齐为标准角色并赋予权限
 						await userDb.prepare(`
 							UPDATE role SET
@@ -458,10 +456,8 @@ const dbInit = {
 							defRole.storageQuotaMb, defRole.allowAttachment, defRole.roleCode,
 							defRole.tagText, defRole.tagColor, existing.role_id
 						).run();
-						await this.assignRolePerms(userDb, existing.role_id, defRole.permKeys);
-					} else {
-						await this.assignRolePerms(userDb, existing.role_id, defRole.permKeys);
 					}
+					await this.assignRolePerms(userDb, existing.role_id, defRole.permKeys);
 				} catch (e) {
 					throw new Error(`Standard role bootstrap failed (${defRole.roleCode})`, { cause: e });
 				}
@@ -490,9 +486,11 @@ const dbInit = {
 				ORDER BY role_id ASC LIMIT 1
 			`).first();
 		}
-		if (keeper?.role_id) {
-			await userDb.prepare(`UPDATE role SET is_default = 0 WHERE is_default = 1`).run();
-			await userDb.prepare(`UPDATE role SET is_default = 1 WHERE role_id = ?`).bind(keeper.role_id).run();
+		if (keeper?.role_id && defaultRoles.length !== 1) {
+			await userDb.batch([
+				userDb.prepare(`UPDATE role SET is_default = 0 WHERE is_default = 1`),
+				userDb.prepare(`UPDATE role SET is_default = 1 WHERE role_id = ?`).bind(keeper.role_id)
+			]);
 		}
 
 		if (c.env.admin) {
@@ -1156,19 +1154,20 @@ const dbInit = {
 					if (c.env.dev || c.env.DEV) {
 						initialPassword = cryptoUtils.genRandomPwd(20);
 						generatedPassword = initialPassword;
-						c.set('generatedAdminPassword', generatedPassword);
 					} else {
 						throw new Error('admin_initial_password Secret is required (min 8 chars) before creating the site owner account');
 					}
 				}
 
 				const { salt, hash } = await cryptoUtils.hashPassword(initialPassword, c.env);
-				await userDb.prepare(`
+				const inserted = await userDb.prepare(`
 					INSERT INTO user (email, password, salt, type, status, is_del, create_time, update_time, custom_labels)
-					VALUES (?, ?, ?, ?, 0, 0, datetime('now'), datetime('now'), ?)
-				`).bind(c.env.admin, hash, salt, masterRoleId, getDefaultUserLabelsString()).run();
+					SELECT ?, ?, ?, ?, 0, 0, datetime('now'), datetime('now'), ?
+					WHERE NOT EXISTS (SELECT 1 FROM user WHERE email = ?)
+				`).bind(c.env.admin, hash, salt, masterRoleId, getDefaultUserLabelsString(), c.env.admin).run();
 				adminUser = await userDb.prepare(`SELECT user_id FROM user WHERE email = ?`).bind(c.env.admin).first();
-				console.log(`[init] 已创建主站长账号 ${c.env.admin} (user_id=${adminUser?.user_id})，初始凭据已按安全策略生成/注入`);
+				if (!adminUser) throw new Error('Site owner bootstrap is incomplete');
+				if (inserted.meta.changes === 1 && generatedPassword) c.set('generatedAdminPassword', generatedPassword);
 			}
 			if (adminUser) {
 				try {
@@ -1177,13 +1176,13 @@ const dbInit = {
 					if (masterRoleRow) {
 						await userDb.prepare(`UPDATE user SET type = ? WHERE user_id = ? AND type != ?`).bind(masterRoleRow.role_id, adminUser.user_id, masterRoleRow.role_id).run();
 					}
+					await mailDb.prepare(`
+						INSERT INTO account (email, status, user_id, is_del, name, all_receive, sort)
+						SELECT ?, 0, ?, 0, ?, 1, 0
+						WHERE NOT EXISTS (SELECT 1 FROM account WHERE email = ? COLLATE NOCASE)
+					`).bind(c.env.admin, adminUser.user_id, emailUtils.getName(c.env.admin), c.env.admin).run();
 					const adminAcc = await mailDb.prepare(`SELECT account_id FROM account WHERE email = ? AND user_id = ?`).bind(c.env.admin, adminUser.user_id).first();
-					if (!adminAcc) {
-						await mailDb.prepare(`
-							INSERT INTO account (email, status, user_id, is_del, name, all_receive, sort)
-							VALUES (?, 0, ?, 0, ?, 1, 0)
-						`).bind(c.env.admin, adminUser.user_id, emailUtils.getName(c.env.admin)).run();
-					}
+					if (!adminAcc) throw new Error('Site owner mailbox mismatch');
 				} catch (e) {
 					console.error('[init] admin account synchronization failed', e?.name || 'Error');
 					throw new Error('Admin mailbox account synchronization failed', { cause: e });
@@ -1224,20 +1223,23 @@ const dbInit = {
 	async assignRolePerms(userDb, roleId, permKeys) {
 		if (!permKeys || permKeys.length === 0) return;
 		try {
+			// Legacy role_perm has no unique (role_id, perm_id) constraint.
 			if (permKeys.includes('*')) {
 				await userDb.prepare(`
-					INSERT OR IGNORE INTO role_perm (role_id, perm_id)
+					INSERT INTO role_perm (role_id, perm_id)
 					SELECT ?, perm_id FROM perm
-				`).bind(roleId).run();
+					EXCEPT SELECT role_id, perm_id FROM role_perm WHERE role_id = ?
+				`).bind(roleId, roleId).run();
 				return;
 			}
 			const placeholders = permKeys.map(() => '?').join(',');
 			await userDb.prepare(`
-				INSERT OR IGNORE INTO role_perm (role_id, perm_id)
-				SELECT DISTINCT ?, perm_id FROM perm WHERE perm_key IN (${placeholders})
+				INSERT INTO role_perm (role_id, perm_id)
+				SELECT ?, perm_id FROM perm WHERE perm_key IN (${placeholders})
 				UNION
-				SELECT DISTINCT ?, pid FROM perm WHERE perm_key IN (${placeholders}) AND pid > 0
-			`).bind(roleId, ...permKeys, roleId, ...permKeys).run();
+				SELECT ?, pid FROM perm WHERE perm_key IN (${placeholders}) AND pid > 0
+				EXCEPT SELECT role_id, perm_id FROM role_perm WHERE role_id = ?
+			`).bind(roleId, ...permKeys, roleId, ...permKeys, roleId).run();
 		} catch (e) {
 			throw new Error('Standard role permission bootstrap failed', { cause: e });
 		}
@@ -1752,6 +1754,7 @@ const dbInit = {
 				(34,'密钥查看', 'reg-key:query', 33, 2, 0),
 				(35,'密钥添加', 'reg-key:add', 33, 2, 1),
 				(36,'密钥删除', 'reg-key:delete', 33, 2, 2)
+				ON CONFLICT(perm_id) DO NOTHING
 			`).run();
 		} catch (e) {
 			console.warn(`跳过数据：${e.message}`);
@@ -1828,6 +1831,7 @@ const dbInit = {
 				INSERT INTO perm (perm_id, name, perm_key, pid, type, sort) VALUES
 				(31,'分析页', NULL, 0, 1, 2.1),
 				(32,'数据查看', 'analysis:query', 31, 2, 1)
+				ON CONFLICT(perm_id) DO NOTHING
 			`).run();
 		} catch (e) {
 			console.warn(`跳过数据：${e.message}`);
@@ -1916,6 +1920,7 @@ const dbInit = {
 					(28, '邮件查看', 'all-email:query', 27, 2, 0),
 					(29, '邮件删除', 'all-email:delete', 27, 2, 0),
 					(30, '身份添加', 'role:add', 13, 2, -1)
+					ON CONFLICT(perm_id) DO NOTHING
 				`).run();
 			}
 			await userDb.prepare(`UPDATE perm SET perm_key = 'setting:clean' WHERE perm_key = 'seting:clear'`).run();
@@ -1955,7 +1960,7 @@ const dbInit = {
 						role_id, name, key, create_time, sort, description, user_id, is_default, send_count, send_type, account_count
 					) VALUES (
 						1, '普通用户', NULL, '0000-00-00 00:00:00', 0, '只有普通使用权限', 0, 1, NULL, 'ban', 10
-					)
+					) ON CONFLICT(role_id) DO NOTHING
 				`).run();
 			}
 		} catch (e) {
@@ -1985,6 +1990,7 @@ const dbInit = {
 						(106, 1, 5),
 						(107, 1, 1),
 						(108, 1, 3)
+					ON CONFLICT(id) DO NOTHING
 				`).run();
 			}
 		} catch (e) {

@@ -11,13 +11,15 @@ const edge = { ENVIRONMENT: 'staging', TRANSPORT_INFO_ENABLED: 'true' };
 const hybrid = { tlsVersion: 'TLSv1.3', tlsClientKeyExchangeGroup: 'X25519MLKEM768' };
 
 beforeAll(async () => {
+	// The normal session middleware may update activity when the local date rolls over.
 	await env.db.prepare(`CREATE TABLE IF NOT EXISTS user (
-		user_id INTEGER PRIMARY KEY, email TEXT, type INTEGER, status INTEGER, is_del INTEGER, auth_version INTEGER
+		user_id INTEGER PRIMARY KEY, email TEXT, type INTEGER, status INTEGER, is_del INTEGER, auth_version INTEGER,
+		active_time DATETIME, active_ip TEXT, os TEXT, browser TEXT, device TEXT
 	)`).run();
 	await env.db.prepare('CREATE TABLE IF NOT EXISTS mail_ingress_stat(metric TEXT PRIMARY KEY, total INTEGER NOT NULL DEFAULT 0)').run();
 });
 
-async function withSession(run) {
+async function withSession(run, ageDays = 0) {
 	const userId = crypto.getRandomValues(new Uint32Array(1))[0] + 1;
 	const email = `${crypto.randomUUID()}@example.test`;
 	const token = crypto.randomUUID();
@@ -26,9 +28,10 @@ async function withSession(run) {
 		await env.db.batch([
 			env.db.prepare('INSERT INTO user (user_id,email,type,status,is_del,auth_version) VALUES (?,?,1,0,0,1)').bind(userId, email),
 			env.db.prepare(`INSERT INTO user_session(user_id,token,user_json,refresh_time,expires_at)
-				VALUES (?,?,?,datetime('now'),unixepoch()+600)`).bind(userId, token, JSON.stringify({ userId, email }))
+				VALUES (?,?,?,?,unixepoch()+600)`).bind(userId, token, JSON.stringify({ userId, email }),
+					new Date(Date.now() - ageDays * 86400000).toISOString())
 		]);
-		await run(bearer);
+		await run(bearer, userId);
 	} finally {
 		await env.db.batch([
 			env.db.prepare('DELETE FROM user_session WHERE user_id=?').bind(userId),
@@ -77,6 +80,13 @@ describe('T01 client to edge observations', () => {
 		expect(observeTransport({ url: 'http://localhost/', cf: hybrid }, edge).state).toBe('unknown');
 		for (const flag of [undefined, false, 'false', '1', 'yes']) expect(transportEnabled({ TRANSPORT_INFO_ENABLED: flag })).toBe(false);
 	});
+
+	it('keeps the disabled response private and uncounted across daily session refresh', () => withSession(async (token, userId) => {
+		expect(await check(token, hybrid, { TRANSPORT_INFO_ENABLED: false }))
+			.toMatchObject({ code: 404, errorCode: 'TRANSPORT_DISABLED' });
+		expect(await env.db.prepare('SELECT active_time FROM user WHERE user_id=?').bind(userId).first('active_time')).toBeTruthy();
+		expect(await env.db.prepare('SELECT count(*) AS n FROM mail_ingress_stat').first('n')).toBe(0);
+	}, 2));
 
 	it('checks a real session, projects only the original cf and never reuses a previous result', () => withSession(async token => {
 		expect((await check('', hybrid)).code).toBe(401);

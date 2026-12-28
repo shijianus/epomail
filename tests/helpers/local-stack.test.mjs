@@ -144,6 +144,7 @@ test('child environment excludes inherited secrets, overrides, proxies and Node 
 	assert.equal(env.USERPROFILE, directory);
 	assert.equal(env.WRANGLER_LOG_PATH, path.join(directory, 'wrangler.log'));
 	assert.equal(env.WRANGLER_SEND_METRICS, 'false');
+	assert.equal(env.CLOUDFLARE_CF_FETCH_ENABLED, 'false');
 	assert.equal(env.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV, 'false');
 	assert.equal(env.CLOUDFLARE_INCLUDE_PROCESS_ENV, 'false');
 });

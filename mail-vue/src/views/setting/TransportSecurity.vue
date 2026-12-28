@@ -17,7 +17,7 @@
           <dd><time :datetime="observation.observedAt">{{ observedTime }}</time></dd>
         </dl>
       </div>
-      <el-button plain :disabled="pending" @click="refresh">{{ $t('refresh') }}</el-button>
+      <el-button plain :aria-disabled="pending" @click="!pending && refresh()">{{ $t('refresh') }}</el-button>
     </details>
   </div>
 </template>
@@ -37,22 +37,26 @@ const observedTime = computed(() => formatUiDateTime(observation.value?.observed
   second: '2-digit', timeZoneName: 'short'
 }))
 let request
+let suspended = false
 
 function clear() {
   request?.abort()
+  request = undefined
   pending.value = false
   observation.value = null
 }
 
 async function refresh() {
   clear()
-  if (!panel.value?.open || navigator.onLine === false) return
+  if (suspended || !panel.value?.open || navigator.onLine === false) return
   request = new AbortController()
   const { signal } = request
   pending.value = true
   try {
     const data = await getTransportSecurity(signal)
-    if (signal.aborted || data?.scope !== 'client_edge' || !Number.isFinite(Date.parse(data.observedAt))) return
+    if (signal.aborted || data?.scope !== 'client_edge' || typeof data.observedAt !== 'string') return
+    const instant = Date.parse(data.observedAt)
+    if (!Number.isFinite(instant) || new Date(instant).toISOString() !== data.observedAt) return
     // Reject inconsistent responses rather than presenting an unverified success.
     if (data.state === 'hybrid' && data.tlsVersion === 'TLS 1.3' && data.group === 'X25519MLKEM768' ||
         data.state === 'classical' && ['TLS 1.2', 'TLS 1.3'].includes(data.tlsVersion) && ['X25519', 'P-256'].includes(data.group) ||
@@ -69,8 +73,22 @@ async function refresh() {
   }
 }
 
+// Restoring a page from the back/forward cache does not remount Vue.
+function onPageHide() {
+  suspended = true
+  clear()
+}
+
+function onPageShow(event) {
+  suspended = false
+  if (event.persisted) refresh()
+}
+
 function stopListening() {
   clear()
+  suspended = false
+  window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pageshow', onPageShow)
   window.removeEventListener('offline', clear)
   window.removeEventListener('online', refresh)
   navigator.connection?.removeEventListener('change', refresh)
@@ -78,6 +96,8 @@ function stopListening() {
 
 function onToggle() {
   if (!panel.value?.open) return stopListening()
+  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
   window.addEventListener('offline', clear)
   window.addEventListener('online', refresh)
   navigator.connection?.addEventListener('change', refresh)

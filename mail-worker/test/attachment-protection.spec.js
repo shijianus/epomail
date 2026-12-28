@@ -11,6 +11,8 @@ import s3Service from '../src/service/s3-service.js';
 import settingService from '../src/service/setting-service.js';
 import safeLogger from '../src/utils/safe-logger.js';
 import { buildSignedObjectUrl } from '../src/utils/object-token.js';
+import { encryptByoStorageConfig } from '../src/utils/storage-credential-crypto.js';
+import { protectedAttachment } from './helpers/protected-attachment.js';
 
 const uuid = () => crypto.randomUUID();
 const randomId = () => crypto.getRandomValues(new Uint32Array(1))[0] + 1;
@@ -59,28 +61,43 @@ async function checkSchema(db) {
 }
 
 describe('A1 attachment schema', () => {
-	it.each(['single', 'dual'])('bootstraps and repeats a %s database with one owner and six roles', mode => isolated(async (db, users, keys) => {
+	it.each(['single', 'dual'])('handles concurrent %s cold starts and replays with one owner and six roles', mode => isolated(async (db, users, keys) => {
 		const userDb = mode === 'single' ? db : users;
 		const secret = uuid();
-		const bindings = { ...env, init_secret: secret, admin: `${uuid()}@example.invalid`, admin_initial_password: uuid(),
-			...(mode === 'single' ? { db } : { MAIL_DB: db, USER_DB: users }) };
+		const bindings = { ...env, init_secret: secret, admin: `${uuid()}@example.invalid`,
+			...(mode === 'single' ? { db, admin_initial_password: uuid() } : { MAIL_DB: db, USER_DB: users, DEV: true }) };
 		for (const key of ['roles_seeded_v2', 'oauth_app_seeded_v2', 'setting:']) keys.add(key);
 		vi.spyOn(console, 'log').mockImplementation(() => {});
-		for (let pass = 0; pass < 2; pass++) {
+		const init = async () => {
 			const state = new Map();
-			const result = await dbInit.init({ env: bindings,
+			return dbInit.init({ env: bindings,
 				req: { method: 'POST', header: name => name === 'X-Init-Secret' ? secret : '' },
 				get: key => state.get(key), set: (key, value) => state.set(key, value), text: body => body });
-			expect(result).toBe('success');
+		};
+		for (let pass = 0; pass < 2; pass++) {
+			// Wait for both requests before assertions or teardown, even if one fails.
+			const results = await Promise.allSettled(pass === 0 ? [init(), init()] : [init()]);
+			let issued = 0;
+			for (const result of results) {
+				if (result.status === 'rejected') throw result.reason;
+				if (result.value.startsWith('success\nInitial admin password: ')) issued++;
+				else expect(result.value).toBe('success');
+			}
+			expect(issued).toBe(mode === 'dual' && pass === 0 ? 1 : 0);
 			await checkSchema(db);
 			expect((await userDb.prepare('SELECT role_code FROM role ORDER BY role_code').all()).results.map(r => r.role_code))
 				.toEqual(['master', 'moderator', 'user_base', 'user_lv0', 'user_lv1', 'visitor']);
 			expect(await userDb.prepare('SELECT COUNT(*) AS n FROM user').first()).toEqual({ n: 1 });
-			expect(await db.prepare('SELECT COUNT(*) AS n FROM account WHERE email=?').bind(bindings.admin).first()).toEqual({ n: 1 });
+			expect(await userDb.prepare('SELECT COUNT(*) AS n FROM setting').first()).toEqual({ n: 1 });
+			expect(await userDb.prepare(`SELECT role_id FROM role_perm GROUP BY role_id,perm_id HAVING count(*)>1`).first()).toBeNull();
+			const owner = await userDb.prepare(`SELECT u.user_id FROM user u JOIN role r ON r.role_id=u.type
+				WHERE u.email=? AND r.role_code='master'`).bind(bindings.admin).first();
+			expect(owner).not.toBeNull();
+			expect((await db.prepare('SELECT user_id FROM account WHERE email=?').bind(bindings.admin).all()).results).toEqual([owner]);
 			expect(await db.prepare('SELECT COUNT(*) AS n FROM attachment_object').first()).toEqual({ n: 0 });
 		}
 		expect((await tables(users)).filter(name => name.startsWith('attachment'))).toEqual([]);
-	}), 60000);
+	}), 120000);
 
 	it.each(['neither', 'storage_format', 'object_ref'])('preserves a legacy row with %s already installed under concurrent upgrade', partial => isolated(async (db, users) => {
 		const c = { env: { MAIL_DB: db, USER_DB: users } };
@@ -98,16 +115,12 @@ describe('A1 attachment schema', () => {
 	}));
 });
 
-// Independent producer for the v1 fixture. No wrapping/encryption code is shipped
-// by the Worker, and the literal AAD bytes here do not use the reader's encoder.
 async function withObject(run, { backend = 'KV', size = 31 } = {}) {
 	return isolated(async (db, users, keys) => {
 		const userId = randomId(), accountId = randomId(), emailId = randomId();
-		const objectRef = uuid(), key = `attachments/${uuid()}`, kid = uuid();
-		const physicalKey = `attachment-objects/v1/${uuid()}`;
-		const filename = `檔案-${uuid()}.html`;
-		const kekBytes = randomBytes(32), iv = randomBytes(12);
-		const registry = [{ kid: uuid(), kekB64: b64(randomBytes(32)) }, { kid, kekB64: b64(kekBytes) }];
+		const key = `attachments/${uuid()}`, filename = `檔案-${uuid()}.html`;
+		const { object, registry, plaintext, ciphertext } = await protectedAttachment({ userId, accountId, backend, size });
+		const { objectRef, physicalKey } = object;
 		const get = vi.fn((...args) => env.kv.get(...args));
 		const legacy = vi.fn((...args) => env.kv.getWithMetadata(...args));
 		const c = { env: { ...env, MAIL_DB: db, USER_DB: users, kv: { get, getWithMetadata: legacy },
@@ -124,16 +137,6 @@ async function withObject(run, { backend = 'KV', size = 31 } = {}) {
 			db.prepare('INSERT INTO email VALUES(?,?,?)').bind(emailId, userId, accountId),
 			db.prepare('INSERT INTO account(account_id,user_id) VALUES(?,?)').bind(accountId, userId)]);
 		await dbInit.v3_33DB(c);
-		const generation = 7;
-		const plaintext = new Uint8Array(size);
-		for (let offset = 0; offset < size; offset += 65536) crypto.getRandomValues(plaintext.subarray(offset, offset + 65536));
-		const kek = await crypto.subtle.importKey('raw', kekBytes, 'AES-KW', false, ['wrapKey']);
-		const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
-		const wrappedDek = b64(await crypto.subtle.wrapKey('raw', dek, kek, 'AES-KW'));
-		const additionalData = new TextEncoder().encode(`["epomail:attachment:v1","${objectRef}",${generation},${userId},${accountId}]`);
-		const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData, tagLength: 128 }, dek, plaintext));
-		const object = { objectRef, generation, userId, accountId, backend, physicalKey, format: 'aead_v1', kid,
-			wrappedDek, iv: b64(iv), plainBytes: size, storedBytes: size + 16, state: 'active' };
 		await mailOrm(c).insert(attachmentObject).values(object).run();
 		await mailOrm(c).insert(attachmentStorage).values({ userId, accountId, emailId, key, objectRef, filename,
 			mimeType: 'text/html', disposition: 'inline', size, storageFormat: object.format }).run();
@@ -173,6 +176,31 @@ describe('A1 authenticated download', () => {
 			expect(await f.db.prepare('SELECT storage_format,object_ref FROM attachments WHERE key=?').bind(legacyKey).first())
 				.toEqual({ storage_format: 'legacy', object_ref: null });
 		} finally { await env.kv.delete(legacyKey); }
+	}));
+
+	it('keeps same-name multilingual files on distinct logical and physical mappings', () => withObject(async f => {
+		const second = await protectedAttachment({ userId: f.userId, accountId: f.accountId, backend: 'KV', size: 47 });
+		const { object } = second;
+		const key = `attachments/${uuid()}`;
+		const filename = `报告-rapport-📎-${uuid()}.txt`;
+		await f.db.prepare('UPDATE attachments SET filename=?').bind(filename).run();
+		await mailOrm(f.c).insert(attachmentObject).values(object).run();
+		await mailOrm(f.c).insert(attachmentStorage).values({ userId: f.userId, accountId: f.accountId,
+			emailId: f.emailId, key, objectRef: object.objectRef, filename, size: object.plainBytes, storageFormat: object.format }).run();
+		f.c.env.attachment_keyring = JSON.stringify([...f.registry, ...second.registry]);
+		try {
+			await env.kv.put(object.physicalKey, second.ciphertext);
+			const url = new URL(await buildSignedObjectUrl(f.c, key, { userId: f.userId }), f.url);
+			for (const [logicalKey, link, expected] of [[key, url, second.plaintext], [f.key, f.url, f.plaintext]]) {
+				const response = await readObjectForRequest(f.c, logicalKey, link);
+				expect(response.headers.get('Content-Disposition')).toContain(encodeURIComponent(filename));
+				expect(new Uint8Array(await response.arrayBuffer())).toEqual(expected);
+			}
+			expect(f.legacy).not.toHaveBeenCalled();
+		} finally {
+			await env.kv.delete(object.physicalKey);
+			expect(await env.kv.get(object.physicalKey, 'arrayBuffer')).toBeNull();
+		}
 	}));
 
 	it('serves the entire authenticated file through all three signed aliases, never a physical URL', () => withObject(async f => {
@@ -238,8 +266,11 @@ describe('A1 authenticated download', () => {
 			expect(await f.read()).toBeNull();
 		}
 		f.c.env.attachment_keyring = JSON.stringify(f.registry);
-		f.c.env.email_enc_key = current.kekB64;
-		expect(await f.read()).toBeNull();
+		for (const name of ['email_enc_key', 'init_secret', 'scheduled_secret', 'previous_storage_enc_key', 'previous_byo_storage_enc_key']) {
+			f.c.env[name] = current.kekB64;
+			expect(await f.read()).toBeNull();
+			delete f.c.env[name];
+		}
 		expect(f.get).not.toHaveBeenCalled();
 		expect(f.legacy).not.toHaveBeenCalled();
 		for (const call of f.warning.mock.calls) expect(call).toEqual(['attachment_read_failed', { reason: 'envelope' }]);
@@ -337,12 +368,46 @@ describe('A1 authenticated download', () => {
 		expect(f.legacy).not.toHaveBeenCalled();
 	}, { backend, size: 0 }));
 
+	it.each(['S3', 'USER_S3'].flatMap(backend => [0, MAX_PROTECTED_ATTACHMENT_BYTES].map(size => [backend, size])))(
+		'reads %s via the SDK and isolated HTTP transport at %i bytes', (backend, size) => withObject(async f => {
+			const config = { endpoint: 'https://store.example.invalid', region: 'us-east-1', forcePathStyle: true,
+				bucket: `test-${uuid()}`, s3AccessKey: uuid(), s3SecretKey: uuid() };
+			if (backend === 'S3') Object.assign(f.settings, config);
+			else {
+				f.c.env.byo_storage_enc_key = uuid();
+				const encrypted = await encryptByoStorageConfig(config, f.c.env, f.userId, { requireDedicatedKey: true });
+				await f.users.prepare('UPDATE user SET byo_storage_enabled=1, byo_storage_config=?').bind(encrypted).run();
+			}
+			const requests = [];
+			vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+				const request = new Request(input, init);
+				const url = new URL(request.url);
+				requests.push({ method: request.method, signed: request.headers.has('authorization'),
+					matches: url.origin === config.endpoint && url.pathname === `/${config.bucket}/${f.physicalKey}` });
+				return new Response(f.ciphertext, { headers: { 'content-type': 'application/octet-stream' } });
+			});
+			const response = await f.read();
+			expect(requests).toEqual([{ method: 'GET', signed: true, matches: true }]);
+			expect(response.status).toBe(200);
+			expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+			const digest = bytes => crypto.subtle.digest('SHA-256', bytes);
+			expect(await digest(await response.arrayBuffer())).toEqual(await digest(f.plaintext));
+			await f.db.batch([f.db.prepare('UPDATE attachments SET size=?').bind(MAX_PROTECTED_ATTACHMENT_BYTES + 1),
+				f.db.prepare('UPDATE attachment_object SET plain_bytes=?,stored_bytes=?')
+					.bind(MAX_PROTECTED_ATTACHMENT_BYTES + 1, MAX_PROTECTED_ATTACHMENT_BYTES + 17)]);
+			expect(await f.read()).toBeNull();
+			expect(requests).toHaveLength(1);
+			expect(f.legacy).not.toHaveBeenCalled();
+		}, { backend, size })
+	);
+
 	it.each([['KV', MAX_PROTECTED_ATTACHMENT_BYTES], ['R2', 0], ['R2', MAX_PROTECTED_ATTACHMENT_BYTES]])(
 		'reads an isolated %s object of %i bytes and verifies cleanup', (backend, size) => withObject(async f => {
 			const bucket = env.ATTACHMENT_TEST_R2;
+			const get = backend === 'R2' ? vi.fn(key => bucket.get(key)) : f.get;
 			try {
 				if (backend === 'R2') {
-					f.c.env.r2 = bucket;
+					f.c.env.r2 = { get };
 					await bucket.put(f.physicalKey, f.ciphertext, { httpMetadata: { contentType: 'application/octet-stream' } });
 					const metadata = await bucket.head(f.physicalKey);
 					expect(metadata.size).toBe(size + 16);
@@ -353,6 +418,11 @@ describe('A1 authenticated download', () => {
 				expect(response.status).toBe(200);
 				const digest = bytes => crypto.subtle.digest('SHA-256', bytes);
 				expect(await digest(await response.arrayBuffer())).toEqual(await digest(f.plaintext));
+				await f.db.batch([f.db.prepare('UPDATE attachments SET size=?').bind(MAX_PROTECTED_ATTACHMENT_BYTES + 1),
+					f.db.prepare('UPDATE attachment_object SET plain_bytes=?,stored_bytes=?')
+						.bind(MAX_PROTECTED_ATTACHMENT_BYTES + 1, MAX_PROTECTED_ATTACHMENT_BYTES + 17)]);
+				expect(await f.read()).toBeNull();
+				expect(get).toHaveBeenCalledTimes(1);
 				expect(f.legacy).not.toHaveBeenCalled();
 			} finally {
 				if (backend === 'R2') {

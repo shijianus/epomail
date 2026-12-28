@@ -62,17 +62,30 @@ async function run({ base, jwtSecret, addCleanup, tempDir }) {
 		if (state === 'pending') await pending;
 		const group = state === 'classical' ? 'X25519' : 'X25519MLKEM768';
 		const tlsVersion = state === 'inconsistent' ? 'TLS 1.2' : 'TLS 1.3';
+		const observedAt = state === 'invalidTime' ? '2026-02-30T10:00:00.000Z' : new Date().toISOString();
 		await route.fulfill({ json: { code: 200, data: {
-			scope: 'client_edge', state: state === 'classical' ? state : 'hybrid', group, tlsVersion, observedAt: new Date().toISOString()
+			scope: 'client_edge', state: state === 'classical' ? state : 'hybrid', group, tlsVersion, observedAt
 		} } });
 	});
 	const hybrid = status.locator('.hybrid');
-	await refresh.click();
+	assert.equal(await status.getAttribute('aria-live'), 'polite');
+	assert.equal(await status.getAttribute('aria-atomic'), 'true');
+	await summary.press('Tab');
+	const focused = () => refresh.evaluate(button => button === document.activeElement);
+	assert.ok(await focused(), 'refresh is the next tab stop');
+	await page.keyboard.press('Enter');
 	await hybrid.waitFor();
+	assert.ok(await focused(), 'keyboard refresh retains focus');
 	assert.match(await status.innerText(), /TLS 1\.3 · X25519MLKEM768/);
 	try {
 		scenario = 'pending';
-		await Promise.all([page.waitForRequest(base + endpoint), refresh.click()]);
+		const previous = checks;
+		await Promise.all([page.waitForRequest(base + endpoint), page.keyboard.press('Space')]);
+		assert.equal(await status.getAttribute('aria-busy'), 'true');
+		assert.equal(await refresh.getAttribute('aria-disabled'), 'true');
+		assert.ok(await focused(), 'loading does not drop focus');
+		await page.keyboard.press('Enter');
+		assert.equal(checks, previous + 1, 'ignore repeated activation during a pending check');
 		assert.equal(await hybrid.count(), 0, 'refresh clears the old observation before a reply');
 		await context.setOffline(true);
 		await status.getByText(unknown, { exact: true }).waitFor();
@@ -83,8 +96,8 @@ async function run({ base, jwtSecret, addCleanup, tempDir }) {
 	} finally {
 		release();
 	}
-	for (scenario of ['inconsistent', 'unavailable']) {
-		await refresh.click();
+	for (scenario of ['inconsistent', 'invalidTime', 'unavailable']) {
+		await Promise.all([page.waitForResponse(base + endpoint), refresh.click()]);
 		await status.getByText(unknown, { exact: true }).waitFor();
 		assert.equal(await hybrid.count(), 0);
 		assert.equal(await status.locator('time').count(), 0);
@@ -92,10 +105,26 @@ async function run({ base, jwtSecret, addCleanup, tempDir }) {
 	scenario = 'hybrid';
 	await page.evaluate(() => navigator.connection.dispatchEvent(new Event('change')));
 	await hybrid.waitFor();
-	await summary.press('Space');
+	// Simulate the two lifecycle events; this is not a real device BFCache result.
+	const transition = name => page.evaluate(type => window.dispatchEvent(new PageTransitionEvent(type, { persisted: true })), name);
+	await transition('pagehide');
 	await hybrid.waitFor({ state: 'detached' });
+	assert.equal(await status.locator('time').count(), 0);
+	const hiddenChecks = checks;
+	await page.evaluate(() => navigator.connection.dispatchEvent(new Event('change')));
+	assert.equal(await status.getAttribute('aria-busy'), 'false', 'a suspended page ignores network events');
+	assert.equal(checks, hiddenChecks);
+	scenario = 'classical';
+	await transition('pageshow');
+	await status.getByText('TLS 1.3 · X25519', { exact: true }).waitFor();
+	await summary.press('Space');
+	await status.locator('time').waitFor({ state: 'detached' });
+	const closedChecks = checks;
+	await transition('pageshow');
+	assert.equal(checks, closedChecks, 'no refresh after closing');
 	assert.equal(await summary.evaluate(el => el === document.activeElement), true);
-	console.log('T02: refresh, interrupted check, reconnect, inconsistent group, failure and network change');
+	console.log('T02: keyboard focus, busy state, reconnect, invalid observations, network and page restore events');
+	scenario = 'hybrid';
 
 	// Vary only the language preference; retain the real authenticated response
 	// and the server-provided feature flag for each isolated page load.

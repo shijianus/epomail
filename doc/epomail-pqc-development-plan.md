@@ -1,10 +1,10 @@
 # Epomail 后量子密码与站内加密邮件 · 开发 CHECKLIST
 
-**版本**：1.1 · 2026-12-28　｜　**用途**：研发执行、测试签收、发布交接　｜　**状态**：本地开发中，未放行
+**版本**：1.2 · 2026-12-29　｜　**用途**：研发执行、测试签收、发布交接　｜　**状态**：仅本地验证，未放行
 
-[研发工单 1/13](#work) · [验收用例 3/38](#tests) · [放行门禁 0/5](#gates) · [上线签收 0/6](#signoff) · [执行流水与提交](../CHECKLIST.log)
+[研发工单 1/13](#work) · [本地核验 9/9](#local) · [验收用例 4/38](#tests) · [放行门禁 0/5](#gates) · [上线签收 0/6](#signoff) · [执行流水与提交](../CHECKLIST.log)
 
-**本轮结论**：T1、T01–T03 本地完成；T2 等待真实边缘和人工无障碍验证。A1 已有[只读迁移和兼容证据](epomail-pqc-attachments.md)，不得开启新写或回填。E0 [本地互通条件不满足](epomail-pqc-interop.md)，E1–E6 暂缓。
+**执行结论**：T1、T01–T03 和 A1 的 D01 本地迁移已完成。T2 缺真实边缘和人工读屏证据；A1 只读兼容，未批准新写或回填；E0 [本机未满足互通条件](epomail-pqc-interop.md)，不进入 E1–E6。下方[本地核验](#local)单独计数，不折算成工单、上线或人工签核。
 
 > 勾选只代表该项已有对应证据，不代表已部署。保留原编号与依赖；条目有部分结果但仍缺证据时不打勾。§1–9 是实现契约，不是已交付功能列表。首批执行基线为 `f12e2a9eb926009390d7021dfff973342a181bf0` 及其工作树，独立提交和验证差异见流水。
 
@@ -99,7 +99,7 @@
 
 ## 4. T：可验证的连接保护
 
-**本地实现**：[设置页](../mail-vue/src/views/setting/index.vue) → 安全 → 连接安全。`TRANSPORT_INFO_ENABLED` 只接受 `true` / `"true"`，缺省关闭；已认证的 `loginUserInfo` 只在开启时附 `transportInfoEnabled: true`，不附任何协商结果。展开、点击刷新、网络切换后请求 `GET /api/my/transport-security`，返回的版本规范化为 `TLS 1.3`、`TLS 1.2` 或 `null`。离线、折叠、卸载或有新请求时取消前一次观察并清空显示；`TRANSPORT_DISABLED`（404）隐藏卡片。只反映该响应所对应的请求，不通过 UA、在线状态或 TLS 版本推测协商组。由于现有 `security` 是独立文案，实际词条使用 `transport*` 前缀。
+**本地实现**：[设置页](../mail-vue/src/views/setting/index.vue) → 安全 → 连接安全。`TRANSPORT_INFO_ENABLED` 只接受 `true` / `"true"`，缺省关闭；已认证的 `loginUserInfo` 只在开启时附 `transportInfoEnabled: true`，不附任何协商结果。展开、点击刷新、网络切换或浏览器从前进后退缓存恢复后请求 `GET /api/my/transport-security`。版本规范化为 `TLS 1.3`、`TLS 1.2` 或 `null`，观测时间须与 Worker 产生的 UTC ISO 字符串一致。刷新期间保持键盘焦点并阻止重复激活；离线、离页、折叠、卸载或有新请求时取消前一次观察并清空显示，离页期间不响应切网。`TRANSPORT_DISABLED`（404）隐藏卡片。只反映该响应所对应的请求，不通过 UA、在线状态或 TLS 版本推测协商组。由于现有 `security` 是独立文案，实际词条使用 `transport*` 前缀。
 
 **统计口径**：选用下述“连接检查样本”，不在每次收发时写入数据库。仅 `staging` / `production` 非开发模式的已认证成功 GET 计数；模拟环境固定未知且不计数。复用 `MAIL_DB.mail_ingress_stat` 的独立 `transport_check:YYYY-MM-DD:H|C|U` 键（后缀三选一），原子递增，不使用 KV 读改写。授权统计页 `/analysis/echarts` 返回 `transportChecks: {day,H,C,U,coverage,unknownRate}`，按 UTC 当日实时读取，比例是 0–1 或 `null`；读取故障不显示统计，写入故障不妨碍查看连接。每日定时任务按日期清除第 31 天及更早的桶，关闭采样后仍清理。尚未与 Cloudflare 日志交叉核实。
 
@@ -319,7 +319,7 @@ A 是普通邮件的存储能力，不是 E 的前置解密服务。**默认关�
 
 ### 普通附件
 
-- [ ] **A1** · BE + OPS · 4–6 人日 · A01、A02、D01。[路径与预算清单](epomail-pqc-attachments.md) · [读取测试](../mail-worker/test/attachment-protection.spec.js)。已实现 `v3_33DB`、版本化密钥读取和新旧格式分流；没有新写或回填。仍需真实后端与历史快照、并发和恢复演练、密钥托管与 OPS 签核。
+- [ ] **A1** · BE + OPS · 4–6 人日 · A01、A02、D01。[路径和预算](epomail-pqc-attachments.md) · [只读盘点](release/pqc-attachment-inventory.sql) · [读取测试](../mail-worker/test/attachment-protection.spec.js)。`v3_33DB`、密钥版本读取、旧版快照并发升级和本地恢复已验证。缺真实后端预算、获批恢复点、密钥托管与 OPS 签核。无新写或回填。
 - [ ] **A2** · BE + FE · 依赖 A1 获批 · 6–9 人日 · A02–A05。接入上传、下载、内联、预览、存储转移及本地复制；受保护对象禁止直链。
 - [ ] **A3** · BE + QA · 依赖 A2 · 4–6 人日 · A05–A07、D02。轮换、断点回填、删除、恢复演练及统计；工具默认只读。
 
@@ -339,19 +339,29 @@ A 是普通邮件的存储能力，不是 E 的前置解密服务。**默认关�
 
 合计 **63–97 人日**（T 4–6、A 14–21、E 42–65、G 3–5），为工作量而非日历承诺。可由两名工程师并行、QA 与 SEC 按门禁介入；不含外部独立审查排期、无法使用的库需要等待上游、历史全库迁移运行时及公测既有阻断修复。排期在 E0 和 A1 实测后更新，不将未签核试点列作上线日期。
 
-**首批证据与未决项**：
+<a id="local"></a>
 
-| 工作 | 已有本地证据 | 下一步需要的签收 |
-| --- | --- | --- |
-| T1 / T2 | 受控 `TLSv1.3 + X25519MLKEM768 → hybrid`、`TLSv1.2 + X25519 → classical`、缺字段 `→ unknown`；`private, no-store`、鉴权、零分母、过期清理。浏览器真实登录与本地未知，受控刷新和断网，六语言 × 320/390/1440 × 深浅色、键盘展开和收起。 | 保持隐藏；取得授权后在受保护 Staging 对照真实请求时间和组名，核验实机与读屏。 |
-| A1 | `v3_33DB`、旧件保留、`attachment_keyring` 只读版本注册表、完整认证后才响应；[各后端入口与限制](epomail-pqc-attachments.md)。 | 先迁移再切流；按后端完成真实预算、恢复点、最低读端与 OPS 签核，未获批不做 A2。 |
-| E0 | [能力矩阵](epomail-pqc-interop.md)仅证实本机实现缺口；没有生成真实邮箱密钥或投递密文。 | 取得获准的完整客户端和独立参考实现后，先验证备份恢复，再验证双向互通、拒绝与资源预算。缺证据不进入 E1–E6。 |
+### 10.1 本地执行 CHECKLIST · 不替代外部签收
+
+按实际环境逐项核验；本地脚本只使用一次性数据。勾选表示右侧描述的范围验证过，不表示整个上级用例通过。
+
+- [x] **L-T1** · T01/T03：[Worker](../mail-worker/test/transport-security.spec.js) 在原始请求分类，未知不误报、样本按 UTC 计数并过期清理。
+- [x] **L-T2** · T02/U01：[连接卡片](../tests/transport-browser-e2e.mjs) 真实本地登录返回未知；受控切网、六语言 × 3 宽度 × 2 主题检查。
+- [x] **L-T3** · T02/U01：键盘刷新保留焦点，等待中不重复请求；拒绝无效日期，离页清空、返回重查、折叠不查。
+- [x] **L-A1** · A01/A02：[只读盘点](release/pqc-attachment-inventory.sql) 区分逻辑引用与物理代次，显示异常归属、共享、大小及后端缺口，不输出原始标识。
+- [x] **L-A2** · A02/A04：[读取测试](../mail-worker/test/attachment-protection.spec.js) 核对本地 KV/R2 与 S3/BYO SDK 隔离替身的空文件、1 MiB 和拒绝路径；拒绝复用其他用途密钥。
+- [x] **L-D1** · D01：单库、双库并发冷启动及重复初始化；六角色、唯一管理员及邮箱、无重复授权，附件表仅入邮件库。
+- [x] **L-D2** · D01/D02：[历史版本恢复](../tests/pqc-upgrade.mjs) 从 A1 前代码新建隔离快照，复制后完整及部分升级，旧链接和字节保持可读。
+- [x] **L-D3** · A04/D02：复制带合成受保护附件的数据库与对象，缺对应密钥版本时拒绝，补齐后重启回读一致；不使用生产恢复点。
+- [x] **L-E0** · E0：[清点本机依赖与工具](epomail-pqc-interop.md)。退出 `2` 表示清点完成、互通仍阻断；不是 E01/E02/P01。
+
+**各包下一项外部证据**：QA 取得受保护 Staging 的协商组、UTC 时间与真实设备读屏记录；OPS 核对历史恢复点、实际各后端预算、密钥托管和最低读端制品；SEC/FE 提供获准的两套独立实现及恢复、互通、资源实测。三条线分别签收。
 
 **容量测算**：稳态物理占用 ≈ 每日成功 E 数 × 平均密文字节 × 留存天数 + 未到期暂存 + A 迁移双份窗口；两份邮箱记录不等于两份密文。示例：日均 1,000 封、平均 256 KiB、保留 30 天，约 7.32 GiB 密文，不含对象操作、D1、备份与暂存。OPS 用真实分位数和当地价格核算，另计上传/读取/清理次数及客户端下载带宽，不用示例数据申请配额。
 
 <a id="gates"></a>
 
-### 10.1 交付节点与阻断条件
+### 10.2 交付节点与阻断条件
 
 - [ ] **G-T**：T1、T2 和真实边缘核对通过才可发布只读卡片与聚合指标；否则隐藏或显示未知，不影响收发。
 - [ ] **G-A**：A1–A3 通过、目标后端在覆盖清单内才可开该后端新写；历史回填另批。未签收则只保留读兼容。
@@ -416,8 +426,8 @@ A 是普通邮件的存储能力，不是 E 的前置解密服务。**默认关�
 
 **迁移与兼容**
 
-- [ ] **D01** 单库、双库、空库、历史快照、部分升级、重复初始化 → 列和索引一致，六角色与管理员正确，无重复种子或误入用户库。
-- [ ] **D02** 升级前旧信、迁移期间新信、回退兼容版本和备份恢复 → 所有应可读对象均能读取；既有配额、文件夹及撤销语义不变。
+- [x] **D01** 单库、双库、空库、历史快照、部分升级、重复初始化 → 列和索引一致，六角色与管理员正确，无重复种子或误入用户库。[A1 本地双版本实测](../tests/pqc-upgrade.mjs)：旧版 `f12e2a9` 生成的 D1/KV 快照、两种单列中断、并发及重放均通过。只签收 A1 的本地迁移，不替代 OPS 对真实备份的 G02 签收；E 引入新表时须重验。
+- [ ] **D02** 升级前旧信、迁移期间新信、回退兼容版本和备份恢复 → 所有应可读对象均能读取；既有配额、文件夹及撤销语义不变。[本地回退](epomail-pqc-attachments.md) 已核对 `391eed2` 读取新旧附件；未完成迁移期间新信及跨版本配额、文件夹、撤销验证。
 
 **体验与资源预算**
 
@@ -459,7 +469,15 @@ node tests/fullstack-browser-e2e.mjs
 node tests/transport-browser-e2e.mjs
 ```
 
-快速复核首批新增项：`pnpm --dir mail-worker test test/transport-security.spec.js test/attachment-protection.spec.js`、`node --test tests/pqc-interop.test.mjs`、`node tests/transport-browser-e2e.mjs`（须已有登录页和 Vue 产物）。
+快速复核本轮增量（须已有登录页和 Vue 产物）：
+
+```sh
+node --test tests/pqc-checklist.test.mjs tests/pqc-attachment-inventory.test.mjs tests/pqc-interop.test.mjs
+pnpm --dir mail-worker test test/transport-security.spec.js test/attachment-protection.spec.js test/beta-migrations.spec.js test/init-visitor-security.spec.js
+node tests/transport-browser-e2e.mjs
+```
+
+[清单检查](../tests/pqc-checklist.test.mjs) 核对工单、用例、门禁编号、各区勾选数、仓库链接及依赖顺序。它不判断证据真伪，不会替任何人签收。旧版快照与最低读端演练须另备可信的本地产物，见 [A1 复现命令](epomail-pqc-attachments.md)；不使用日常开发库。
 
 重点复用 [站内投递](../mail-worker/test/mail-local-delivery.spec.js)、[列表](../mail-worker/test/mailbox-read.spec.js)、[生命周期](../mail-worker/test/mail-lifecycle.spec.js)、[额度](../mail-worker/test/mail-quota-consistency.spec.js)、[可靠收信](../mail-worker/test/mail-reliability.spec.js)、[迁移](../mail-worker/test/beta-migrations.spec.js)、[隔离运行器](../tests/helpers/local-stack.mjs)。授权 Staging 的真实握手、真实后端和移动浏览器测试另列，不能用本地模拟抵消。若出现既存失败，应记录基线与差异，不把失败计入通过。
 

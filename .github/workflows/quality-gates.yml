@@ -220,8 +220,8 @@ jobs:
       - name: Worker dependency security audit
         run: pnpm --dir mail-worker audit --registry=https://registry.npmjs.org --prod --audit-level=high
 
-      - name: PQC interoperability readiness (offline, no product enrollment)
-        run: node --test tests/pqc-interop.test.mjs
+      - name: PQC checklist, read-only inventory and interoperability probe (offline)
+        run: node --test tests/pqc-checklist.test.mjs tests/pqc-attachment-inventory.test.mjs tests/pqc-interop.test.mjs
 
       - name: Worker test suite (includes transport-security and attachment-protection)
         run: pnpm --dir mail-worker test

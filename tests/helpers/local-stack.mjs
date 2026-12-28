@@ -74,6 +74,8 @@ export function localEnvironment(directory, source = process.env) {
 		BROWSER: 'none',
 		NO_COLOR: '1',
 		WRANGLER_SEND_METRICS: 'false',
+		// Fresh offline stacks must not wait for Miniflare's remote cf.json.
+		CLOUDFLARE_CF_FETCH_ENABLED: 'false',
 		WRANGLER_LOG_PATH: path.join(directory, 'wrangler.log'),
 		CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false',
 		CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false'

@@ -24,8 +24,9 @@ async function unwrapAttachmentKey(env, object) {
 	if (!Array.isArray(registry) || !registry.length || registry.length > 64) throw new Error();
 	const seen = new Set();
 	const keys = new Set();
-	const unrelated = [env.jwt_secret, env.totp_enc_key, env.email_enc_key, env.previous_email_enc_key,
-		env.storage_enc_key, env.byo_storage_enc_key, env.oauth_client_enc_key];
+	const unrelated = [env.jwt_secret, env.init_secret, env.scheduled_secret, env.totp_enc_key,
+		env.email_enc_key, env.previous_email_enc_key, env.storage_enc_key, env.previous_storage_enc_key,
+		env.byo_storage_enc_key, env.previous_byo_storage_enc_key, env.oauth_client_enc_key];
 	let selected;
 	for (const { kid, kekB64 } of registry) {
 		if (typeof kid !== 'string' || !KID.test(kid) || seen.has(kid) || keys.has(kekB64)
