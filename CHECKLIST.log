@@ -1,3 +1,15 @@
+### PQC 優化完整複審：本地全套與三版本回退（2026-12-30）
+
+*   **關聯提交 (Git Commit)**：`1174e6c45e77473dbfac0739c19f4fac2a506ff2`（Short: `1174e6c`，僅專項報告）；被測基準 `d1e0d13dd450d533768b195a0eab124280c42f15`（Short: `d1e0d13`）另加既有工作樹。
+*   **部署環境 (Deployment)**：本地隔離 Workers／D1／KV／R2 及 Chromium，S3／BYO 為替身；未部署或推送，無 Version ID。**NO-GO**。
+*   **測試與核驗 (Verification Checklist)**：
+    - [x] 正式建置鉤子、Vue 構建及 Worker dry-run 通過；i18n 四項、登入 29/29、根 Node 417/417（含 PQC 12/12）、Worker 67/67 檔 925/925。
+    - [x] 冒煙 27/27、隱私 11/11、主瀏覽器 79/79、連線 36 組版面及其餘五組本機瀏覽器入口通過；主要真棧套件及跨版演練確認清理。
+    - [x] 歷史 `f12e2a9`、本輪工作樹與相容讀端 `391eed2` 已重建／實測；D01 單雙庫及 D02 單雙庫讀端部分通過。既有普通 `object_ref` 欄位的約束等價仍待處理。
+    - [ ] Worker／Vue 生產稽核 2／8 個 high 條目；`GIT-01` 失敗且打包拒絕；無同 SHA 歸檔、遠端 CI、真實環境或發布審批。
+    - [ ] T04／人工讀屏、A 新寫／回填／生命週期／真實後端、E0 互通／恢復／設備仍未簽收。E0 探針退出 `2`（阻斷）。
+*   **完整 CHECKLIST 與建議**：[報告正文](REPORTS.md#pqc-audit-20261230) · [71 項清單](REPORTS.md#pqc-1230-checklist) · [缺口與關閉條件](REPORTS.md#pqc-1230-findings)。原登記：工單 1/13、本地核驗 9/9、驗收 4/38、放行 0/5、人工簽收 0/6。
+
 ### Epomail PQC：本地执行清单、连接状态与 A1 跨版本恢复（2026-12-29）
 
 *   **关联提交 (Git Commit)**：`cd1f03e8134add3db7868021a9d010c11b9d4d31`（Short: `cd1f03e`）。
