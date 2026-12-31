@@ -1,79 +1,35 @@
 import { env, SELF } from 'cloudflare:test';
-import { beforeAll, describe, it, expect, vi } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 
 vi.setConfig({ testTimeout: 30000 });
 import { dbInit } from '../src/init/init.js';
 import cryptoUtils from '../src/utils/crypto-utils.js';
 import jwtUtils from '../src/utils/jwt-utils.js';
-import { ensureOtcTable, seedOtc, sha256Hex } from './helpers/one-time-credential.js';
+import { seedOtc, sha256Hex } from './helpers/one-time-credential.js';
 
 const BASE = 'http://example.com';
 const enc = new TextEncoder();
 
 const ctx = { env, get: () => undefined, set: () => {} };
 
-async function addColumn(table, definition) {
-	try {
-		await env.db.prepare(`ALTER TABLE ${table} ADD COLUMN ${definition}`).run();
-	} catch (_) {
-		// Column already exists in this isolated schema.
-	}
-}
+// Session-only users never log in with a password. Derive their shared test
+// fixture once at the normal work factor; JWTs and KV sessions stay per user.
+let probeCredentials;
 
 async function initMinimalSchema() {
 	await dbInit.intDB(ctx);
 	await dbInit.v1_1DB(ctx);
-
-	for (const definition of [
-		'reg_key_id INTEGER NOT NULL DEFAULT 0',
-		'create_ip TEXT', 'active_ip TEXT', 'os TEXT', 'browser TEXT', 'device TEXT',
-		'sort INTEGER NOT NULL DEFAULT 0', 'send_count INTEGER NOT NULL DEFAULT 0',
-		'totp_enabled INTEGER NOT NULL DEFAULT 0', "totp_secret TEXT NOT NULL DEFAULT ''",
-		'totp_key_version INTEGER NOT NULL DEFAULT 1', "totp_backup_codes TEXT NOT NULL DEFAULT '[]'",
-		"totp_created_at TEXT NOT NULL DEFAULT ''", "security_keys TEXT NOT NULL DEFAULT '[]'",
-		'storage_quota_mb INTEGER NOT NULL DEFAULT 0', 'byo_storage_enabled INTEGER NOT NULL DEFAULT 0',
-		"byo_storage_config TEXT NOT NULL DEFAULT '{}'"
-	]) {
-		await addColumn('user', definition);
-	}
-
-	await env.db.prepare(`CREATE TABLE IF NOT EXISTS webhook_event (
-		event_id TEXT PRIMARY KEY, provider TEXT NOT NULL, event_type TEXT NOT NULL,
-		resource_id TEXT, payload TEXT, status TEXT NOT NULL DEFAULT 'processed',
-		create_time DATETIME DEFAULT CURRENT_TIMESTAMP
-	)`).run();
-	await env.db.prepare(`CREATE TABLE IF NOT EXISTS notification_outbox (
-		id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL UNIQUE, case_id INTEGER,
-		ticket_id TEXT, user_id INTEGER, recipient TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'internal',
-		template_code TEXT NOT NULL, subject TEXT NOT NULL, content TEXT NOT NULL, reason_code TEXT,
-		status TEXT NOT NULL DEFAULT 'pending', provider_message_id TEXT, retry_count INTEGER NOT NULL DEFAULT 0,
-		max_retries INTEGER NOT NULL DEFAULT 5, last_error TEXT, next_retry_at TEXT, delivered_at TEXT,
-		read_at TEXT, claimant_id TEXT, lease_expires_at TEXT, lease_version INTEGER DEFAULT 0,
-		create_time DATETIME DEFAULT CURRENT_TIMESTAMP, update_time DATETIME DEFAULT CURRENT_TIMESTAMP
-	)`).run();
-
-	await env.db.prepare(`CREATE TABLE IF NOT EXISTS oauth (
-		oauth_id INTEGER PRIMARY KEY AUTOINCREMENT, oauth_user_id TEXT, username TEXT, name TEXT,
-		avatar TEXT, active INTEGER, trust_level INTEGER, silenced INTEGER,
-		create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL, user_id INTEGER NOT NULL DEFAULT 0
-	)`).run();
-	await addColumn('role', "ban_email TEXT NOT NULL DEFAULT ''");
-	await addColumn('role', 'ban_email_type INTEGER NOT NULL DEFAULT 0');
-	await addColumn('role', "avail_domain TEXT DEFAULT ''");
-	await addColumn('account', 'name TEXT');
-	await addColumn('account', 'all_receive INTEGER NOT NULL DEFAULT 0');
-	await addColumn('account', 'sort INTEGER NOT NULL DEFAULT 0');
-
-	for (const definition of [
-		"code TEXT NOT NULL DEFAULT ''", "cc TEXT NOT NULL DEFAULT '[]'", "bcc TEXT NOT NULL DEFAULT '[]'",
-		"recipient TEXT NOT NULL DEFAULT '[]'", "to_email TEXT NOT NULL DEFAULT ''",
-		"to_name TEXT NOT NULL DEFAULT ''", "in_reply_to TEXT NOT NULL DEFAULT ''",
-		"relation TEXT NOT NULL DEFAULT ''", "message_id TEXT NOT NULL DEFAULT ''",
-		'unread INTEGER NOT NULL DEFAULT 0', 'is_spam INTEGER NOT NULL DEFAULT 0',
-		'snoozed_time DATETIME', 'snoozed_end_time DATETIME'
-	]) {
-		await addColumn('email', definition);
-	}
+	await dbInit.v1_2DB(ctx);
+	await dbInit.v1_3DB(ctx);
+	await dbInit.v1_4DB(ctx);
+	await dbInit.v1_5DB(ctx);
+	await dbInit.v2_4DB(ctx);
+	await dbInit.v2_5DB(ctx);
+	await dbInit.v3_0DB(ctx);
+	await dbInit.v3_1DB(ctx);
+	await dbInit.v3_2DB(ctx);
+	await dbInit.v3_8DB(ctx);
+	await dbInit.v3_10DB(ctx);
 }
 
 async function permId(key) {
@@ -88,15 +44,17 @@ async function createRole(name, roleCode, permKeys = []) {
 		 VALUES (?, ?, ?, 0, 'count', 5, 0)`
 	).bind(name, roleCode, roleCode).run();
 	const roleId = inserted.meta.last_row_id;
-	for (const key of permKeys) {
-		await env.db.prepare('INSERT INTO role_perm (role_id, perm_id) VALUES (?, ?)')
-			.bind(roleId, await permId(key)).run();
+	if (permKeys.length) {
+		const assigned = await env.db.prepare(`INSERT INTO role_perm (role_id, perm_id)
+			SELECT ?, perm_id FROM perm WHERE perm_key IN (${permKeys.map(() => '?').join(',')})`)
+			.bind(roleId, ...permKeys).run();
+		expect(assigned.meta.changes).toBe(permKeys.length);
 	}
 	return roleId;
 }
 
-async function seedUser(email, roleId, password = 'ProbePass123!') {
-	const { salt, hash } = await cryptoUtils.hashPassword(password, env);
+async function seedUser(email, roleId) {
+	const { salt, hash } = probeCredentials;
 	const inserted = await env.db.prepare(
 		`INSERT INTO user (email, type, password, salt, status, is_del, reg_key_id, custom_labels)
 		 VALUES (?, ?, ?, ?, 0, 0, 0, '[]')`
@@ -105,7 +63,7 @@ async function seedUser(email, roleId, password = 'ProbePass123!') {
 	const account = await env.db.prepare(
 		'INSERT INTO account (email, user_id, status, is_del) VALUES (?, ?, 0, 0)'
 	).bind(email, userId).run();
-	return { userId, accountId: account.meta.last_row_id, email, roleId, password };
+	return { userId, accountId: account.meta.last_row_id, email, roleId };
 }
 
 async function session(user) {
@@ -159,9 +117,22 @@ describe('security delivery regressions', () => {
 
 	beforeAll(async () => {
 		await initMinimalSchema();
+		probeCredentials = await cryptoUtils.hashPassword('ProbePass123!', env);
 		masterRole = await createRole('probe-master', 'master');
 		adminUser = await seedUser('admin@example.com', masterRole);
 	}, 120000);
+
+	afterAll(async () => {
+		try {
+			if (adminUser) await env.db.batch([
+				env.db.prepare('DELETE FROM account WHERE account_id=?').bind(adminUser.accountId),
+				env.db.prepare('DELETE FROM user WHERE user_id=?').bind(adminUser.userId),
+				env.db.prepare('DELETE FROM role WHERE role_id=?').bind(masterRole)
+			]);
+		} finally {
+			probeCredentials = undefined;
+		}
+	});
 
 	it('rejects a master-role user created by a caller with only user:add', async () => {
 		const callerRole = await createRole('probe-user-add', 'custom', ['user:add', 'email:send']);
@@ -288,7 +259,6 @@ describe('security delivery regressions', () => {
 	it('binds only the exact OAuth identity and treats an already-bound identity as idempotent', async () => {
 		const oauthUser = 'github:probe-bind';
 		await env.db.prepare("INSERT INTO oauth (oauth_user_id, user_id) VALUES (?, 0)").bind(oauthUser).run();
-		await ensureOtcTable(env.db);
 		await seedOtc(env.db, {
 			purpose: 'oauth_bind',
 			token: 'probe-token',

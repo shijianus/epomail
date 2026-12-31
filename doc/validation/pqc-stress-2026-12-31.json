@@ -1,0 +1,55 @@
+{
+  "schema": "epomail.backend-stress.v1",
+  "startedAt": "2026-12-31T08:51:08.155Z",
+  "finishedAt": "2026-12-31T08:51:35.933Z",
+  "gitSha": "e6d11182c768186268bd4563b5d1d69651ea2712",
+  "testedWorker": {
+    "mode": "source-checkout",
+    "sourceSha": "e6d11182c768186268bd4563b5d1d69651ea2712"
+  },
+  "environment": {
+    "localOnly": true,
+    "host": "127.0.0.1",
+    "egressBlockedByHarness": false,
+    "providerCalls": "not-measured",
+    "browser": false,
+    "deployment": false
+  },
+  "limits": {
+    "maxConcurrency": 32,
+    "maxRequestsPerStage": 57601,
+    "maxStageMs": 1800000,
+    "maxTotalMs": 1920000,
+    "requestTimeoutMs": 8000,
+    "shutdownGraceMs": 1000
+  },
+  "configuration": {
+    "soakMs": 120000,
+    "profile": "limited-beta"
+  },
+  "stages": [],
+  "slo": null,
+  "log": [
+    {
+      "event": "stack-started",
+      "at": "2026-12-31T08:51:27.573Z",
+      "host": "127.0.0.1",
+      "port": 61420
+    }
+  ],
+  "cleanup": {
+    "processTreeStopped": false,
+    "temporaryDirectoryRemoved": false
+  },
+  "error": {
+    "name": "AggregateError",
+    "message": "synthetic user login must succeed\n\nundefined !== 200\n; Local full-stack run failed: Process-tree cleanup failed; state retained at C:\\Users\\SMARTK~1\\AppData\\Local\\Temp\\epomail-local-n2zknD"
+  },
+  "runtimeBeforeShutdown": {
+    "exited": false,
+    "closed": false,
+    "spawnError": false,
+    "exitCode": null,
+    "exitSignal": null
+  }
+}

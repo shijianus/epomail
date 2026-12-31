@@ -9,5 +9,5 @@ export function starCancel(emailId) {
 }
 
 export function starList(emailId,size,keyword) {
-    return http.get('/star/list', {params: {emailId,size,keyword}})
+    return http.get('/star/list', {params: {emailId, size, keyword, countTotal: emailId && keyword ? 0 : undefined}})
 }

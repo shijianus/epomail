@@ -143,7 +143,9 @@ async function assertEgressHarness(stack) {
 
 export async function bootstrap({ base, jwtSecret }, client = createLoopbackClient(base)) {
   const init = await client('/api/init', { method: 'POST', headers: { 'x-init-secret': jwtSecret } });
-  assert.equal(init.status, 200, 'local init must succeed');
+  const reason = init.timeout ? 'request_timeout' : init.abortedByFuse ? 'aborted_by_fuse' :
+    init.transportError ? `transport_error (${init.transportCode || 'unknown'})` : `HTTP ${init.status}`;
+  assert.equal(init.status, 200, `local init must succeed: ${reason} after ${Math.round(init.latencyMs)}ms`);
 
   const adminLogin = await client('/api/login', {
     method: 'POST',

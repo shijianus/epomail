@@ -22,6 +22,8 @@ async function run({ base, jwtSecret, addCleanup, tempDir }) {
 	addCleanup(() => browser.close());
 	const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 	const page = await context.newPage();
+	const pageErrors = [];
+	page.on('pageerror', error => pageErrors.push(error.message));
 	let checks = 0;
 	page.on('request', req => { if (req.url() === base + endpoint) checks++; });
 	const card = page.locator(panel);
@@ -164,6 +166,34 @@ async function run({ base, jwtSecret, addCleanup, tempDir }) {
 	const { default: nl } = await import('../mail-vue/src/i18n/nl.js');
 	assert.equal(await samples.getByText(nl.transportNoSamples, { exact: false }).count(), 2);
 	console.log('T03: local observations are not counted, both empty denominators are labelled');
+
+	let analysisLoads = 0;
+	await page.route('**/api/analysis/echarts?*', async route => {
+		const response = await route.fetch();
+		const json = await response.json();
+		json.data.transportChecks = { day: '2026-12-31', H: 3, C: 1, U: 1, coverage: 0.75, unknownRate: 0.2 };
+		analysisLoads++;
+		await route.fulfill({ response, json });
+	});
+	await page.goto(`${base}/mail/u/0/#settings/security`);
+	await summary.waitFor();
+	await page.goto(`${base}/mail/u/0/#manage/admin/analysis`);
+	await samples.getByText(/75/).waitFor();
+	assert.match(await samples.innerText(), /20/);
+	assert.equal(analysisLoads, 1, 'returning to the cached analysis page reloads samples once');
+	for (const colorScheme of ['light', 'dark']) {
+		await page.emulateMedia({ colorScheme });
+		await page.waitForFunction(dark => document.documentElement.classList.contains('dark') === dark, colorScheme === 'dark');
+	}
+	assert.deepEqual(pageErrors, [], 'theme changes and cached-page return have no runtime errors');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.waitForFunction(() => {
+		const chart = document.querySelector('.increase-line');
+		const canvas = chart?.querySelector('canvas');
+		return canvas && Math.abs(canvas.getBoundingClientRect().width - chart.clientWidth) <= 1;
+	});
+	assert.deepEqual(pageErrors, [], 'analysis charts resize without runtime errors');
+	console.log('T03: nonzero samples, cached-page refresh, theme changes and responsive charts (controlled counts)');
 }
 
 await withLocalStack(run, { enableTransportInfo: true });

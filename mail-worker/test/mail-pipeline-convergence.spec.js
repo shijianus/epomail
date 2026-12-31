@@ -70,16 +70,8 @@ async function prepareFullSchema() {
 			param: () => bootstrapEnv.jwt_secret
 		}
 	};
-	await dbInit.intDB(bootstrapCtx);
-	await dbInit.v1_1DB(bootstrapCtx);
-	await dbInit.v1_2DB(bootstrapCtx);
-	await dbInit.v1_3DB(bootstrapCtx);
-	await dbInit.v1_3_1DB(bootstrapCtx);
-	await dbInit.v1_4DB(bootstrapCtx);
-	await dbInit.v1_5DB(bootstrapCtx);
-	await dbInit.v1_6DB(bootstrapCtx);
-	await dbInit.v1_7DB(bootstrapCtx);
-	await dbInit.init(bootstrapCtx);
+	// init already runs the complete cold-start chain, including intDB and v1.x.
+	expect(await dbInit.init(bootstrapCtx)).toBe('success');
 }
 
 async function createRole({
@@ -106,8 +98,10 @@ async function createRole({
 	return roleId;
 }
 
+// These fixtures authenticate via separate JWTs, not password login.
+let mailboxCredentials;
 async function seedMailboxUser(emailAddr, roleId, { sendCount = 0, storageQuotaMb = 0 } = {}) {
-	const { salt, hash } = await cryptoUtils.hashPassword('MailboxPass-2026!', env);
+	const { salt, hash } = mailboxCredentials;
 	const userIns = await env.db.prepare(
 		`INSERT INTO user (email, type, password, salt, status, is_del, reg_key_id, send_count, storage_quota_mb, custom_labels)
 		 VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?, '[]')`
@@ -150,6 +144,7 @@ describe('Module C: Core mail pipeline, isolation, outbound gates, and webhook c
 
 	beforeAll(async () => {
 		await prepareFullSchema();
+		mailboxCredentials = await cryptoUtils.hashPassword('MailboxPass-2026!', env);
 		await env.db.prepare(`UPDATE setting SET resend_tokens = ?`).bind(JSON.stringify({
 			'example.com': 're_test_token_not_live'
 		})).run();
@@ -185,6 +180,7 @@ describe('Module C: Core mail pipeline, isolation, outbound gates, and webhook c
 	});
 
 	afterAll(async () => {
+		mailboxCredentials = undefined;
 		try {
 			const rawClaims = await env.db.prepare('SELECT raw_object_key FROM mail_receive_claim').all();
 			for (const row of rawClaims.results || []) trackedKvKeys.add(row.raw_object_key);
@@ -204,6 +200,7 @@ describe('Module C: Core mail pipeline, isolation, outbound gates, and webhook c
 			'user',
 			'role_perm',
 			'role',
+			'oauth_app',
 			'setting_ext'
 		]) {
 			try {
@@ -215,6 +212,7 @@ describe('Module C: Core mail pipeline, isolation, outbound gates, and webhook c
 		}
 		await env.kv.delete('setting:');
 		await env.kv.delete('roles_seeded_v2');
+		await env.kv.delete('oauth_app_seeded_v2');
 	});
 
 	it('blocks cross-user physical & soft cascadeDeleteEmails from destroying victim mail, attachments, blobs, or stars', async () => {

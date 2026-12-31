@@ -1,10 +1,10 @@
 /**
  * Browser end-to-end test against a real local stack.
  *
- * Unlike tests/oauth-bind-login-ui-e2e.mjs this does NOT mock /api/**: it runs
- * `wrangler dev` on a throwaway D1/KV directory, builds nothing itself (the
- * committed dist must already exist), and drives Chromium through the actual
- * login app and the actual mail app.
+ * Uses a throwaway local Worker / D1 / KV and the built login and mail apps.
+ * The OAuth completion callback alone is intercepted. Mailbox actions, search,
+ * session setup and independent reads go through the actual loopback APIs.
+ * The browser, its profile and the entire test stack are destroyed on exit.
  *
  * What it proves:
  *   - the login app posts to the real /api/login and stores a real session;
@@ -19,8 +19,12 @@
  * Usage: node tests/fullstack-browser-e2e.mjs
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { withLocalStack } from './helpers/local-stack.mjs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { localEnvironment, withLocalStack } from './helpers/local-stack.mjs';
+import { launchForLoopbackOrigin } from './helpers/isolated-chromium.mjs';
 
 const results = [];
 const failures = [];
@@ -297,7 +301,535 @@ async function checkOrdinaryMailLayout(page) {
 	}
 }
 
-async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
+async function checkMailEdits(page, base) {
+	// The enclosing withLocalStack owns this disposable browser and database.
+	await page.goto(`${base}/mail/u/0/#inbox`, { waitUntil: 'domcontentloaded' });
+	const search = page.locator('.search-box input:visible');
+	const keyword = `from:admin@example.com subject:"${ordinaryMail.subject}"`;
+	const response = page.waitForResponse(res => {
+		const url = new URL(res.url());
+		return url.pathname === '/api/email/list' && url.searchParams.get('keyword') === keyword;
+	});
+	await search.fill(keyword);
+	await search.press('Enter');
+	assert.equal((await response).status(), 200);
+	const inbox = page.locator('.email-row').filter({ hasText: ordinaryMail.subject });
+	await inbox.waitFor({ state: 'visible' });
+	await inbox.locator('.checkbox').click();
+	const selectedInbox = await page.locator('.email-row[data-checked="true"]').allTextContents();
+	check('the structured sender and subject result is visible and individually selectable', () => {
+		assert.equal(selectedInbox.length, 1);
+		assert.ok(selectedInbox[0].includes(ordinaryMail.subject));
+	});
+	await search.fill('');
+	await search.press('Enter');
+	await page.locator('.email-row').filter({ hasText: legacyNotice.subject }).waitFor({ state: 'visible' });
+	const remaining = await page.locator('.email-row[data-checked="true"]').count();
+	check('clearing a search clears its selection', () => assert.equal(remaining, 0));
+
+	await page.goto(`${base}/mail/u/0/#drafts`, { waitUntil: 'domcontentloaded' });
+	const writer = page.locator('.write-box:visible');
+	const body = writer.frameLocator('iframe.tox-edit-area__iframe').locator('body[contenteditable="true"]');
+	const close = async () => {
+		await writer.locator('.title > div:last-child').click();
+		await writer.waitFor({ state: 'hidden' });
+	};
+	for (const subject of ['Keep draft', 'Remove draft']) {
+		await page.locator('button.compose-btn:visible').click();
+		await body.waitFor({ state: 'visible' });
+		await writer.locator('.container > .el-input input').fill(subject);
+		await body.fill(`Edited ${subject}`);
+		if (subject === 'Keep draft') {
+			const oldFrame = await writer.locator('iframe.tox-edit-area__iframe').elementHandle();
+			const dark = await page.locator('html').evaluate(el => el.classList.contains('dark'));
+			await page.emulateMedia({ colorScheme: dark ? 'light' : 'dark' });
+			await oldFrame.waitForElementState('hidden');
+			await oldFrame.dispose();
+			await body.getByText('Edited Keep draft').waitFor({ state: 'visible' });
+			const rebuiltText = await body.innerText();
+			check('switching the system theme rebuilds TinyMCE with the current draft', () => {
+				assert.equal(rebuiltText.trim(), 'Edited Keep draft');
+			});
+			await body.press('Control+End');
+			await page.keyboard.type(' after rebuild');
+			const chooser = page.waitForEvent('filechooser');
+			await writer.locator('.att-add').click();
+			await (await chooser).setFiles({ name: 'keep.txt', mimeType: 'text/plain', buffer: Buffer.from('keep') });
+			await writer.getByText('keep.txt', { exact: true }).waitFor({ state: 'visible' });
+		}
+		await close();
+		await page.locator('.email-row.draft').filter({ hasText: subject }).waitFor({ state: 'visible' });
+	}
+	const header = page.locator('.email-container .header-actions');
+	const keep = page.locator('.email-row.draft').filter({ hasText: 'Keep draft' });
+	const remove = page.locator('.email-row.draft').filter({ hasText: 'Remove draft' });
+	await header.locator('.el-checkbox').click();
+	await keep.locator('.checkbox').click();
+	const selected = await page.locator('.email-row.draft[data-checked="true"]').allTextContents();
+	check('select all followed by deselect keeps only the intended draft selected', () => {
+		assert.equal(selected.length, 1);
+		assert.match(selected[0], /Remove draft/);
+	});
+	await header.locator('.delete').click();
+	await page.locator('.el-message-box__btns .el-button--primary').click();
+	await remove.waitFor({ state: 'hidden' });
+	await keep.waitFor({ state: 'visible' });
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await keep.click();
+	await body.getByText('Edited Keep draft after rebuild').waitFor({ state: 'visible' });
+	const drafts = await page.locator('.email-row.draft').count();
+	const attachment = await writer.locator('.att-filename').innerText();
+	check('the unchecked draft, its last edit and its attachment survive deletion and reload', () => {
+		assert.equal(drafts, 1);
+		assert.equal(attachment, 'keep.txt');
+	});
+	await close();
+}
+
+// Fixture writes and independent reads use the signed-in tab, not a mock or a
+// second database. No session credentials leave the browser.
+async function mailApi(page, route, params = {}, method = 'GET', body) {
+	return page.evaluate(async ({ route, query, method, body }) => {
+		const session = JSON.parse(sessionStorage.getItem('epomail_tab_identity'));
+		const response = await fetch(`/api/${route}${query}`, {
+			method, headers: { token: session.token, 'Content-Type': 'application/json' },
+			body: JSON.stringify(body), redirect: 'error'
+		});
+		const result = await response.json();
+		if (response.status !== 200 || result.code !== 200) {
+			throw new Error(`${method} ${route}: HTTP ${response.status}, business ${result.code}`);
+		}
+		return result.data;
+	}, { route, query: Object.keys(params).length ? '?' + new URLSearchParams(params) : '', method, body });
+}
+
+const mailRow = (page, id) => page.locator(`.email-row[data-email-id="${id}"]`);
+const mailIds = list => list.map(row => row.emailId);
+const sortedIds = ids => [...ids].sort((a, b) => a - b);
+function assertAffected(data, ids) {
+	assert.equal(data.affectedCount, ids.length);
+	assert.deepEqual(sortedIds(data.affectedIds), sortedIds(ids));
+}
+
+async function renderedList(page, route, params, trigger) {
+	const [response] = await Promise.all([
+		page.waitForResponse(res => {
+			const url = new URL(res.url());
+			return url.pathname === `/api/${route}` && Object.entries(params).every(([key, value]) =>
+				url.searchParams.get(key) === String(value));
+		}),
+		trigger()
+	]);
+	assert.equal(response.status(), 200, route);
+	const { code, data } = await response.json();
+	assert.equal(code, 200, route);
+	await expectListCount(page, data.total);
+	return data;
+}
+
+async function expectListCount(page, total) {
+	if (total === 0) {
+		await page.locator('.email-container .empty').waitFor({ state: 'visible' });
+		assert.equal(await page.locator('.email-row').count(), 0);
+		return;
+	}
+	await page.locator('.email-row').first().waitFor({ state: 'visible' });
+	await page.locator('.email-container .email-count').filter({ hasText: new RegExp(`\\b${total}\\b`) }).waitFor({ state: 'visible' });
+}
+
+async function checkSearchDeltas(page, { accountId, cursor, review, spam, trashed, sent }) {
+	const scope = { accountId, allReceive: 0, type: 0 };
+	const search = page.locator('.search-box input:visible');
+	// Use the real input debounce. Pressing Enter on global: navigates to #all;
+	// keeping the inbox fixed reproduces the same eight scopes as the audit.
+	for (const [keyword, expected] of [
+		['is:spam', [spam]], ['is:trash', [trashed]], ['is:sent', [sent]], ['from:me', [sent]],
+		['global:Budget', review], ['global: Budget', review], ['global:subject:"Budget review"', review],
+		['global:is:trash', [trashed]], ['global:subject:"No such review"', []]
+	]) {
+		const data = await renderedList(page, 'email/list', { keyword }, () => search.fill(keyword));
+		const latest = emailId => mailApi(page, 'email/latest', { ...scope, keyword, emailId, incremental: 1 });
+		const batch = await latest(cursor);
+		const after = await latest(expected[0] ?? cursor);
+		check(`search ${keyword}: visible page, total, newest marker and incremental cursor agree`, () => {
+			assert.deepEqual(mailIds(data.list), expected);
+			assert.equal(data.total, expected.length);
+			assert.equal(data.latestEmail.emailId, expected[0] ?? 0);
+			assert.deepEqual(mailIds(batch), expected);
+			assert.deepEqual(mailIds(after), [], 'a newer unrelated message must not advance the cursor');
+		});
+		if (expected.length) await mailRow(page, expected[0]).waitFor({ state: 'visible' });
+	}
+	const paged = [];
+	for (let i = 0; i < review.length; i += 2) {
+		const data = await mailApi(page, 'email/list', { ...scope, keyword: 'global:Budget', size: 2, emailId: paged.at(-1) || 0 });
+		assert.equal(data.total, review.length);
+		assert.equal(data.latestEmail.emailId, review[0]);
+		paged.push(...mailIds(data.list));
+	}
+	check('global search pagination has no gaps, duplicates or cursor drift', () => assert.deepEqual(paged, review));
+	await renderedList(page, 'email/list', { keyword: '' }, () => search.fill(''));
+}
+
+const isMailMutation = request => ['DELETE', 'PUT'].includes(request.method()) &&
+	/^\/api\/(?:email\/(?:delete|restore)|allEmail\/(?:delete|batchDelete))$/.test(new URL(request.url()).pathname);
+
+async function checkMailAction(page, name, { open, kind, ids, owner, cancel, leave, targets, beforeConfirm, afterPreview, affected = ids }) {
+	const writes = [];
+	const observe = request => { if (isMailMutation(request)) writes.push(request); };
+	page.on('request', observe);
+	try {
+		await open();
+		const dialog = page.locator('.mail-action-confirm');
+		await dialog.waitFor({ state: 'visible' });
+		const preview = await dialog.locator('[data-mail-target]').evaluateAll(rows => rows.map(row => ({
+			id: Number(row.dataset.mailTarget), text: row.innerText
+		})));
+		const text = await dialog.innerText();
+		assert.match(await dialog.locator('.mail-action-summary > strong').innerText(), new RegExp(`\\b${ids.length}\\b`), `${name}: confirmation count`);
+		assert.deepEqual(sortedIds(preview.map(row => row.id)), sortedIds(ids), `${name}: confirmation targets`);
+		assert.ok(preview.every(row => row.text.includes(owner)), `${name}: mailbox missing from confirmation`);
+		if (kind === 'move') assert.match(text, /移入回收站|move to trash/i);
+		else if (kind === 'restore') assert.match(text, /恢复|還原|restore/i);
+		else {
+			assert.match(text, /永久删除|永久刪除|permanent|delete forever/i);
+			assert.match(text, /无法撤销|無法復原|cannot be undone|irreversible/i);
+		}
+		assert.equal(writes.length, 0, `${name}: wrote before confirmation`);
+		const confirm = dialog.locator('.el-message-box__btns .el-button--primary');
+		if (cancel || leave) {
+			if (leave) {
+				await leave();
+				if (await confirm.isVisible()) await confirm.click();
+			} else {
+				await dialog.locator('.el-message-box__btns .el-button:not(.el-button--primary)').click();
+			}
+			await dialog.waitFor({ state: 'hidden' });
+			check(name, () => assert.equal(writes.length, 0, 'unexpected mutation'));
+			return;
+		}
+		if (afterPreview) {
+			await afterPreview();
+			assert.equal(writes.length, 0, 'preview may not commit the selection');
+		}
+		if (beforeConfirm) {
+			// A concurrent restore has its own checked response, separate from this UI action.
+			await beforeConfirm();
+			assert.equal(writes.length, 1);
+			assert.equal(new URL(writes.shift().url()).pathname, '/api/email/restore');
+		}
+		const [response] = await Promise.all([page.waitForResponse(res => isMailMutation(res.request())), confirm.click()]);
+		await dialog.waitFor({ state: 'hidden' });
+		const request = response.request();
+		const { pathname, searchParams } = new URL(request.url());
+		const result = await response.json();
+		check(name, () => {
+			assert.equal(writes.length, 1, 'one confirmation must issue one mutation');
+			assert.equal(request.method(), kind === 'restore' ? 'PUT' : 'DELETE');
+			if (targets) {
+				assert.equal(pathname, kind === 'clear' ? '/api/allEmail/batchDelete' : '/api/allEmail/delete');
+				assert.deepEqual(request.postDataJSON().targets, targets);
+			} else if (kind === 'restore') {
+				assert.equal(pathname, '/api/email/restore');
+				const body = request.postDataJSON();
+				assert.deepEqual(sortedIds(body.emailIds), sortedIds(ids));
+				assert.equal(body.fromTrash, 1);
+			} else {
+				assert.equal(pathname, '/api/email/delete');
+				assert.deepEqual(sortedIds(searchParams.get('emailIds').split(',').map(Number)), sortedIds(ids));
+				assert.equal(searchParams.get('physical'), String(kind === 'permanent'));
+				if (kind === 'permanent') assert.equal(searchParams.get('fromTrash'), '1');
+			}
+			assert.equal(response.status(), 200);
+			assert.equal(result.code, 200);
+			assertAffected(result.data, affected);
+		});
+	} finally {
+		page.off('request', observe);
+	}
+}
+
+async function checkAdminMail(page, base, { owner, adminMail, spam, trashed }) {
+	const manage = () => page.goto(`${base}/mail/u/0/#manage/admin/mail`, { waitUntil: 'domcontentloaded' });
+	const admin = 'admin@example.com';
+	const absent = `missing-${randomUUID()}@example.com`;
+	const mine = adminMail.emailId;
+	const theirs = [trashed, spam];
+	const all = [mine, ...theirs];
+	const initial = await renderedList(page, 'allEmail/list', { type: 'receive' }, manage);
+	check('default privacy mode exposes only the three flagged receipts to the administrator', () => {
+		assert.deepEqual(mailIds(initial.list), all);
+		assert.equal(initial.total, all.length);
+		assert.equal(new Set(initial.list.map(mail => mail.userId)).size, 2);
+		assert.equal(new Set(initial.list.map(mail => mail.accountId)).size, 2);
+		assert.ok(initial.list.every(mail => mail.subject === 'Budget review'));
+	});
+	const filters = { userEmail: owner, accountEmail: owner };
+	const search = page.locator('.search-box input:visible');
+	for (const [input, query, expected] of [
+		[`$user ${owner}`, { userEmail: owner }, theirs],
+		[`$user ${absent}`, { userEmail: absent }, []],
+		[`$to ${owner}`, { accountEmail: owner }, theirs],
+		[`$to ${absent}`, { accountEmail: absent }, []],
+		[`$user ${owner} $to ${owner}`, filters, theirs],
+		[`$user ${admin} $to ${owner}`, { userEmail: admin, accountEmail: owner }, []],
+		['', { type: 'receive' }, all]
+	]) {
+		const data = await renderedList(page, 'allEmail/list', query, () => search.fill(input));
+		check(`admin mail ${Object.keys(query).join(' + ')}: ${expected.length} matches`, () => {
+			assert.deepEqual(mailIds(data.list), expected);
+			assert.equal(data.total, expected.length);
+			assert.ok(data.list.every(mail => mail.userEmail === (mail.emailId === mine ? admin : owner)));
+		});
+	}
+	const params = { type: 'receive', ...filters, size: 1 };
+	const first = await mailApi(page, 'allEmail/list', params);
+	const second = await mailApi(page, 'allEmail/list', { ...params, emailId: trashed });
+	check('combined admin filters paginate without changing their total', () => {
+		assert.deepEqual([first.total, second.total], [2, 2]);
+		assert.deepEqual([mailIds(first.list), mailIds(second.list)], [[trashed], [spam]]);
+	});
+
+	const selectMine = async () => {
+		await mailRow(page, trashed).waitFor({ state: 'visible' });
+		await mailRow(page, mine).locator('.all-email-checkbox').click();
+		const selected = await page.locator('.email-row.all-email[data-checked="true"]').evaluateAll(rows =>
+			rows.map(row => Number(row.dataset.emailId)));
+		check('admin selecting one receipt does not select another owner with the same subject', () => assert.deepEqual(selected, [mine]));
+	};
+	const action = {
+		kind: 'admin', ids: [mine], owner: admin, open: () => page.getByTestId('mail-batch-delete').click(),
+		targets: [{ emailId: mine, userId: adminMail.userId, accountId: adminMail.accountId }]
+	};
+	await selectMine();
+	await checkMailAction(page, 'cancelling an admin delete sends no mutation', { ...action, cancel: true });
+	assert.deepEqual(mailIds((await mailApi(page, 'allEmail/list', { type: 'receive' })).list), all);
+	await checkMailAction(page, 'leaving the admin view invalidates a pending confirmation', {
+		...action, leave: () => renderedList(page, 'email/list', { type: 0 }, () => page.goto(`${base}/mail/u/0/#inbox`))
+	});
+	const back = await renderedList(page, 'allEmail/list', { type: 'receive' }, manage);
+	assert.deepEqual(mailIds(back.list), all);
+	assert.equal(await page.locator('.email-row[data-checked="true"]').count(), 0);
+	await selectMine();
+	await checkMailAction(page, 'admin delete posts the confirmed email, owner and account only', action);
+	await expectListCount(page, 2);
+	await mailRow(page, mine).waitFor({ state: 'detached' });
+	const refreshed = await renderedList(page, 'allEmail/list', { type: 'receive' }, () => page.reload());
+	check('other-owner receipts survive admin deletion and reload', () => {
+		assert.deepEqual(mailIds(refreshed.list), theirs);
+		assert.equal(refreshed.total, 2);
+	});
+}
+
+async function checkConversationMail(page, { owner, old, middle, newest, trashed }) {
+	const message = id => page.locator(`.thread-msg-item[data-email-id="${id}"]`);
+	const openMenu = id => async () => {
+		await message(id).getByTestId('mail-message-more').click();
+		await page.locator('[data-testid="mail-message-delete"]:visible').click();
+	};
+	const latest = mailRow(page, newest);
+	await latest.locator('.thread-count-badge').filter({ hasText: /^\s*3\s*$/ }).click();
+	await message(old).locator('.thread-collapsed-header').click();
+	await message(old).getByText('First review', { exact: true }).waitFor({ state: 'visible' });
+	const move = id => ({ kind: 'move', ids: [id], owner, open: openMenu(id) });
+	await checkMailAction(page, 'cancelling the newest message leaves the conversation untouched', { ...move(newest), cancel: true });
+	await checkMailAction(page, 'cancelling the whole conversation previews exactly its three loaded members', {
+		kind: 'move', ids: [old, middle, newest], owner, cancel: true, open: () => page.getByTestId('mail-thread-delete').click()
+	});
+	await checkMailAction(page, 'the older message menu deletes the old ID, not the representative', move(old));
+	await message(old).waitFor({ state: 'detached' });
+	await latest.locator('.thread-count-badge').filter({ hasText: /^\s*2\s*$/ }).waitFor({ state: 'attached' });
+	const inbox = async () => (await mailApi(page, 'email/list', { type: 0 })).list.filter(mail => mail.subject === 'Budget review');
+	assert.deepEqual(mailIds(await inbox()), [newest, middle]);
+	if (!await message(newest).isVisible()) await latest.click();
+	await checkMailAction(page, 'the newest message menu moves only the representative', move(newest));
+	await message(newest).waitFor({ state: 'detached' });
+	await mailRow(page, middle).waitFor({ state: 'attached' });
+	const remaining = await inbox();
+	const trash = await mailApi(page, 'email/list', { folder: 'trash' });
+	check('middle message survives both single-message actions; trash has only the confirmed additions', () => {
+		assert.deepEqual(mailIds(remaining), [middle]);
+		assert.deepEqual(mailIds(trash.list), [newest, trashed, old]);
+	});
+}
+
+async function checkTrashMail(page, base, { owner, old, newest, trashed, middle }) {
+	const trash = () => page.goto(`${base}/mail/u/0/#trash`, { waitUntil: 'domcontentloaded' });
+	const reloadTrash = async expected => {
+		const result = await renderedList(page, 'email/list', { folder: 'trash' }, () => page.reload());
+		assert.deepEqual(mailIds(result.list), expected);
+		assert.equal(result.total, expected.length);
+	};
+	const rowAction = (id, kind) => ({
+		kind, owner, ids: [id], open: async () => {
+			const row = mailRow(page, id);
+			await row.hover();
+			await row.getByTestId(`mail-row-${kind}`).click();
+		}
+	});
+	const batch = (ids, kind) => ({
+		kind, owner, ids, open: async () => {
+			await mailRow(page, ids[0]).locator('.checkbox').click();
+			await page.getByTestId(kind === 'restore' ? 'mail-batch-restore' : 'mail-batch-delete').click();
+		}
+	});
+	const initial = await renderedList(page, 'email/list', { folder: 'trash' }, trash);
+	assert.deepEqual(mailIds(initial.list), [newest, trashed, old]);
+	await checkMailAction(page, 'cancelling a row purge leaves all three messages in trash', {
+		...rowAction(newest, 'permanent'), cancel: true
+	});
+	await reloadTrash([newest, trashed, old]);
+	await checkMailAction(page, 'single restore affects only the representative', rowAction(newest, 'restore'));
+	await expectListCount(page, 2);
+	await reloadTrash([trashed, old]);
+	await checkMailAction(page, 'bulk restore applies to the two remaining selected messages', batch([trashed, old], 'restore'));
+	await expectListCount(page, 0);
+	await reloadTrash([]);
+	const move = async ids => assertAffected(await mailApi(page, 'email/delete', { emailIds: ids.join(',') }, 'DELETE'), ids);
+	await move([newest, trashed, old]);
+	await reloadTrash([newest, trashed, old]);
+	await checkMailAction(page, 'single permanent delete removes only the named row after reload', rowAction(newest, 'permanent'));
+	await expectListCount(page, 2);
+	await reloadTrash([trashed, old]);
+	const restoreOld = async () => assertAffected(await mailApi(page, 'email/restore', {}, 'PUT', { emailIds: [old], fromTrash: 1 }), [old]);
+	await checkMailAction(page, 'bulk purge excludes a concurrently restored message', {
+		...batch([trashed, old], 'permanent'), beforeConfirm: restoreOld, affected: [trashed]
+	});
+	await page.locator('.el-message--warning').filter({ hasText: /1\s*\/\s*2/ }).waitFor({ state: 'visible' });
+	await expectListCount(page, 0);
+	await reloadTrash([]);
+	await move([old]);
+	await reloadTrash([old]);
+	await checkMailAction(page, 'stale confirmation receives zero affected and refreshes instead of claiming success', {
+		...rowAction(old, 'permanent'), beforeConfirm: restoreOld, affected: []
+	});
+	await page.locator('.el-message--warning').filter({ hasText: /未更改任何邮件|no messages|no mail/i }).waitFor({ state: 'visible' });
+	await expectListCount(page, 0);
+	await reloadTrash([]);
+	const survivor = await mailApi(page, 'email/list', { type: 0, keyword: 'subject:"Budget review"' });
+	const repeated = await mailApi(page, 'email/delete', { emailIds: [newest, trashed, old].join(','), physical: true, fromTrash: 1 }, 'DELETE');
+	check('trash refresh, count and repeated purge agree with real surviving inbox IDs', () => {
+		assert.deepEqual(mailIds(survivor.list), [middle, old]);
+		assert.equal(survivor.total, 2);
+		assertAffected(repeated, []);
+	});
+}
+
+async function checkLiveSearchAndPreview(page, admin, base, { owner, deliver, markSpam }) {
+	const subject = `Follow_up ${randomUUID().slice(0, 8)}`;
+	const keyword = `subject:"${subject}"`;
+	// Enable normal polling only for this isolated user page. No clock or
+	// network substitution: observe a timer-driven request and its UI refresh.
+	await mailApi(admin, 'setting/set', {}, 'PUT', { autoRefresh: 5 });
+	await page.goto(`${base}/mail/u/0/#inbox`, { waitUntil: 'domcontentloaded' });
+	await renderedList(page, 'email/list', { type: 0 }, () => page.reload());
+	const search = page.getByTestId('mail-search');
+	const empty = await renderedList(page, 'email/list', { keyword }, () => search.fill(keyword));
+	assert.equal(empty.total, 0);
+	const [poll, refreshed] = await Promise.all([
+		page.waitForResponse(async response => {
+			const url = new URL(response.url());
+			if (url.pathname !== '/api/email/latest' || url.searchParams.get('keyword') !== keyword ||
+				url.searchParams.get('incremental') !== '1') return false;
+			return (await response.json()).data?.length > 0;
+		}),
+		renderedList(page, 'email/list', { keyword }, () => deliver(subject))
+	]);
+	const batch = await poll.json();
+	const [target] = refreshed.list;
+	await mailRow(page, target.emailId).waitFor({ state: 'visible' });
+	check('automatic search poll from an empty cursor renders the new receipt once', () => {
+		assert.equal(poll.status(), 200);
+		assert.equal(batch.code, 200);
+		assert.equal(refreshed.total, 1);
+		assert.equal(target.subject, subject);
+		assert.equal(refreshed.latestEmail.emailId, target.emailId);
+		assert.deepEqual(mailIds(batch.data), [target.emailId]);
+	});
+	await markSpam(page, target.emailId);
+	const { emailId, userId, accountId } = target;
+	let arrived;
+	await checkMailAction(admin, 'admin filter preview commits only its original owner-scoped snapshot', {
+		kind: 'clear', ids: [emailId], owner, targets: [{ emailId, userId, accountId, accountEmail: owner }],
+		open: async () => {
+			await admin.getByTestId('mail-admin-clear').click();
+			await admin.locator('.clear-email input').nth(1).fill(subject);
+			await admin.getByTestId('mail-admin-preview').click();
+		},
+		afterPreview: async () => {
+			await deliver(subject);
+			const next = await mailApi(page, 'email/list', { keyword, type: 0 });
+			assert.equal(next.total, 1);
+			arrived = next.list[0].emailId;
+			assert.notEqual(arrived, emailId);
+			await markSpam(page, arrived);
+		}
+	});
+	const remaining = await mailApi(admin, 'allEmail/list', { type: 'receive', subject, accountEmail: owner });
+	check('the matching arrival after preview survives the confirmed purge', () => {
+		assert.deepEqual(mailIds(remaining.list), [arrived]);
+		assert.equal(remaining.total, 1);
+	});
+}
+
+async function checkDeliveryMail(browser, admin, base) {
+	const owner = `delivery-${randomUUID()}@example.com`;
+	const password = `LocalDelivery-${randomUUID()}`;
+	const role = (await mailApi(admin, 'role/list')).find(role => role.roleCode === 'user_base');
+	assert.ok(role?.roleId);
+	await mailApi(admin, 'user/add', {}, 'POST', { email: owner, password, type: role.roleId, name: 'Delivery' });
+	const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
+	try {
+		const page = await context.newPage();
+		const errors = [];
+		page.on('pageerror', error => errors.push(error.message));
+		await page.goto(`${base}/login/`, { waitUntil: 'domcontentloaded' });
+		await page.locator('input[type="email"]').fill(owner);
+		await page.locator('input[type="password"]').fill(password);
+		const first = await renderedList(page, 'email/list', { type: 0 }, () => page.locator('button[type="submit"]').click());
+		const cursor = first.latestEmail.emailId;
+		const mailbox = async tab => {
+			const accounts = await mailApi(tab, 'account/list');
+			return (accounts.list ?? accounts)[0].accountId;
+		};
+		const accountId = await mailbox(page);
+		const adminId = await mailbox(admin);
+		const send = async (tab, accountId, to, text, subject = 'Budget review') => {
+			const result = await mailApi(tab, 'email/send', {}, 'POST', {
+				accountId, receiveEmail: [to], subject, content: `<p>${text}</p>`, text,
+				sendType: 0, attachments: [], idempotencyKey: `delivery-${randomUUID()}`
+			});
+			return result[0].emailId;
+		};
+		for (const text of ['First review', 'Spam review', 'Trash review', 'Middle review']) await send(admin, adminId, owner, text);
+		const sent = await send(page, accountId, 'admin@example.com', 'Sent review');
+		await send(admin, adminId, owner, 'Latest review');
+		const reviews = tab => mailApi(tab, 'email/list', { type: 0, keyword: 'subject:"Budget review"' });
+		const received = await reviews(page);
+		assert.equal(received.total, 5);
+		const [newest, middle, trashed, spam, old] = mailIds(received.list);
+		const [adminMail] = (await reviews(admin)).list;
+		const markSpam = (tab, id) => mailApi(tab, 'email/spam', {}, 'PUT', { emailIds: [id], isSpam: 1 });
+		await markSpam(page, spam);
+		await markSpam(admin, adminMail.emailId);
+		assertAffected(await mailApi(page, 'email/delete', { emailIds: trashed }, 'DELETE'), [trashed]);
+		await send(admin, adminId, owner, 'Not part of this thread', 'Unrelated update');
+		const delivery = { owner, accountId, adminMail, cursor, old, middle, newest, spam, trashed, sent,
+			review: [newest, sent, middle, trashed, spam, old] };
+		await checkSearchDeltas(page, delivery);
+		await checkAdminMail(admin, base, delivery);
+		await checkConversationMail(page, delivery);
+		await checkTrashMail(page, base, delivery);
+		await checkLiveSearchAndPreview(page, admin, base, {
+			owner, markSpam, deliver: subject => send(admin, adminId, owner, 'Review changes', subject)
+		});
+		check('no uncaught page errors in ordinary mail delivery and deletion', () => assert.deepEqual(errors, []));
+	} finally {
+		await context.close();
+	}
+}
+
+async function runBrowserChecks({ base, jwtSecret, addCleanup, tempDir }) {
 
 	const init = await fetch(`${base}/api/init`, {
 		method: 'POST',
@@ -308,8 +840,10 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	const password = (initBody.match(/Initial admin password:\s*(\S+)/) || [])[1];
 	assert.ok(password, 'init did not return the one-time admin password');
 
-	const browser = await chromium.launch({
-		headless: true,
+	const home = join(tempDir, 'browser-home');
+	await mkdir(home, { mode: 0o700 });
+	const browser = await launchForLoopbackOrigin(chromium, base, {
+		env: localEnvironment(home), headless: true,
 		executablePath: process.env.EPOMAIL_CHROMIUM_PATH || undefined
 	});
 	addCleanup(() => browser.close());
@@ -418,21 +952,32 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 		req => req.url().includes('/api/my/oauthIdentities/bind/complete') && req.method() === 'POST',
 		{ timeout: 45000 }
 	);
+	// A provider return loads a new document; a hash-only navigation can let
+	// the current router normalize the callback before the reload sees it.
+	await page.goto('about:blank');
 	await page.goto(
 		`${base}/mail/u/0/#settings/security?oauth_bind=linked&oauth_link=browser-e2e-claim`,
 		{ waitUntil: 'domcontentloaded' }
 	);
-	// A same-document hash change does not re-run onMounted; reload so the
-	// callback is consumed exactly as it would be after a provider redirect.
-	await page.reload({ waitUntil: 'domcontentloaded' });
 	const bindRequest = await bindRequestPromise;
+	await page.waitForURL(/\/login\//, { timeout: 45000 });
 	check('settings bind return consumes the claim from the fragment', () => {
 		assert.equal(JSON.parse(bindRequest.postData() || '{}').token, 'browser-e2e-claim');
 		assert.doesNotMatch(page.url(), /oauth_link/, 'claim must be scrubbed from the address bar');
 	});
 	await page.unroute('**/api/my/oauthIdentities/bind/complete');
+	await page.fill('input[type="email"]', 'admin@example.com');
+	await page.fill('input[type="password"]', password);
+	await Promise.all([
+		page.waitForResponse(res => new URL(res.url()).pathname === '/api/email/list' && res.status() === 200, { timeout: 90000 }),
+		page.click('button[type="submit"]')
+	]);
+	check('successful identity binding requires a new sign-in before mailbox actions', () => {
+		assert.match(page.url(), /#inbox/);
+	});
 
 	await sendReaderFixtures(page);
+	await checkMailEdits(page, base);
 	// The mobile app must authenticate and render real mail, not an error or login shell.
 	const phone = await browser.newContext({ locale: 'zh-CN', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 	const mobile = await phone.newPage();
@@ -534,6 +1079,8 @@ async function runBrowserChecks({ base, jwtSecret, addCleanup }) {
 	await checkWelcomeEmblem(mobile, 'stored official notice');
 	await phone.close();
 
+	await checkDeliveryMail(browser, page, base);
+
 	// 5. Expired session is forced back to the login app.
 	await page.evaluate(() => localStorage.clear());
 	await page.goto(`${base}/mail/u/0/#inbox`, { waitUntil: 'domcontentloaded' });
@@ -558,5 +1105,8 @@ try {
 } catch (err) {
 	if (results.length) console.log(results.join('\n'));
 	console.error(`\nFAILED: ${err.message}`);
+	for (const cause of err.errors || []) {
+		console.error(cause.stack?.split('\n').filter(line => line.includes('fullstack-browser-e2e.mjs')).join('\n'));
+	}
 	process.exitCode = 1;
 }

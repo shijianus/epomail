@@ -2,6 +2,40 @@ import { onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSettingStore } from '@/store/setting.js'
 import { sleep } from '@/utils/time-utils.js'
+import { useAccountStore } from '@/store/account.js'
+import { useEmailStore } from '@/store/email.js'
+import { emailLatest, emailList } from '@/request/email.js'
+import { pollMailbox } from './mail-poll-batch.js'
+
+export function useMailboxList(scroll, params, routeName, folder) {
+    const route = useRoute()
+    const accounts = useAccountStore()
+    const mail = useEmailStore()
+
+    useEmailPolling({ routeName, tick: async () => {
+        const view = scroll.value
+        const id = accounts.currentAccountId
+        const all = accounts.currentAccount.allReceive
+        const keyword = mail.searchParsed.keyword
+        const sort = params.timeSort
+        if (!view?.latestEmail || view.latestEmail.reqAccountId !== id || view.latestEmail.allReceive !== all) return
+        await pollMailbox({
+            view,
+            current: () => route.name === routeName && scroll.value === view && id === accounts.currentAccountId &&
+                all === accounts.currentAccount.allReceive && keyword === mail.searchParsed.keyword && sort === params.timeSort,
+            filtered: !!keyword,
+            fetchBatch: cursor => emailLatest(cursor, id, all, folder, keyword)
+        })
+    } })
+
+    return async function getEmailList(emailId, size) {
+        const id = accounts.currentAccountId
+        const all = accounts.currentAccount.allReceive
+        const data = await emailList(id, all, emailId, params.timeSort, size, folder ? undefined : 0, folder, mail.searchParsed.keyword)
+        if (data.latestEmail) Object.assign(data.latestEmail, { reqAccountId: id, allReceive: all })
+        return data
+    }
+}
 
 /**
  * 邮件列表增量轮询（emailLatest/allEmailLatest）统一生命周期管理：

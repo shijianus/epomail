@@ -32,8 +32,8 @@ app.get('/email/latest', async (c) => {
 });
 
 app.delete('/email/delete', async (c) => {
-	await emailService.delete(c, c.req.query(), userContext.getUserId(c));
-	return c.json(result.ok());
+	const rows = await emailService.delete(c, c.req.query(), userContext.getUserId(c));
+	return c.json(result.mailChanges(rows));
 });
 
 app.get('/email/attList', async (c) => {
@@ -72,8 +72,8 @@ app.put('/email/reportNotSpam', async (c) => {
 });
 
 app.put('/email/reportSpam', async (c) => {
-	await emailService.reportSpam(c, await readJsonObject(c), userContext.getUserId(c));
-	return c.json(result.ok());
+	const rows = await emailService.reportSpam(c, await readJsonObject(c), userContext.getUserId(c));
+	return c.json(result.mailChanges(rows));
 });
 
 app.put('/email/labels', async (c) => {
@@ -95,8 +95,8 @@ app.put('/email/snooze', async (c) => {
 });
 
 app.put('/email/restore', async (c) => {
-	await emailService.restore(c, await readJsonObject(c), userContext.getUserId(c));
-	return c.json(result.ok());
+	const rows = await emailService.restore(c, await readJsonObject(c), userContext.getUserId(c));
+	return c.json(result.mailChanges(rows));
 });
 
 app.get('/email/searchSuggestions', async (c) => {

@@ -1,10 +1,19 @@
 import { defineStore } from 'pinia'
-import { emailSidebarStats } from '@/request/email.js'
+import { emailDelete, emailRestore, emailSidebarStats } from '@/request/email.js'
+import { allEmailBatchDelete, allEmailDelete } from '@/request/all-email.js'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useUserStore } from './user.js'
+import { useAccountStore } from './account.js'
+import { performMailAction } from '@/utils/mail-actions.js'
+import { isSameTabIdentity, resolveTabSession } from '@/utils/tab-session.js'
+import i18n from '@/i18n/index.js'
 import router from '@/router/index.js'
 
 export const useEmailStore = defineStore('email', {
     state: () => ({
         deleteIds: 0,
+        mailChange: null,
+        statsRequest: 0,
         starScroll: null,
         emailScroll: null,
         cancelStarEmailId: 0,
@@ -52,10 +61,47 @@ export const useEmailStore = defineStore('email', {
                 }).catch(() => {});
             }
         },
+        runMailAction(options) {
+            const session = resolveTabSession()
+            const users = useUserStore()
+            const { userId, email } = users.user
+            const accounts = useAccountStore()
+            const accountId = accounts.currentAccountId
+            const allReceive = accounts.currentAccount.allReceive
+            const route = router.currentRoute.value
+            const reader = this.contentData.email
+            const query = this.searchKeyword
+            const viewKey = this.emailScroll?.viewKey
+            const admin = options.kind === 'admin' || options.kind === 'adminFilter'
+            if (!viewKey || admin !== ['manage-mail', 'all-email'].includes(route.name)) return
+            const sameSession = () => isSameTabIdentity(session, resolveTabSession()) && users.user.userId === userId &&
+                (session.userId == null || String(session.userId) === String(userId))
+            const current = () => sameSession() && router.currentRoute.value === route && this.contentData.email === reader &&
+                this.searchKeyword === query && accounts.currentAccountId === accountId && accounts.currentAccount.allReceive === allReceive &&
+                this.emailScroll?.viewKey === viewKey && this.emailScroll.canSelect && (!options.current || options.current())
+            return performMailAction(options, {
+                store: this, user: { userId, email }, t: i18n.global.t,
+                confirm: ElMessageBox.confirm, notify: ElMessage, current, sameSession, viewKey,
+                api: { delete: admin ? allEmailDelete : emailDelete, batchDelete: allEmailBatchDelete, restore: emailRestore }
+            })
+        },
+        applyMailChange(change) {
+            this.mailChange = change
+            const reader = this.contentData.email
+            if (!reader || !change.ids.length || this.emailScroll?.viewKey !== change.viewKey) return
+            const removed = new Set(change.ids)
+            if (removed.has(reader.emailId)) {
+                this.contentData.email = null
+            } else if (reader.threadEmails) {
+                reader.threadEmails = reader.threadEmails.filter(item => !removed.has(item.emailId))
+                reader.threadCount = reader.threadEmails.length
+            }
+        },
         async refreshSidebarStats() {
+            const request = ++this.statsRequest
             try {
                 const data = await emailSidebarStats()
-                if (data) {
+                if (data && request === this.statsRequest) {
                     this.sidebarStats = data
                 }
             } catch (e) {

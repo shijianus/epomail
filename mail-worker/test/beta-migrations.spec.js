@@ -13,6 +13,35 @@ beforeAll(async () => {
 }, 60000);
 
 describe('beta schema upgrades', () => {
+	it('re-reads columns after a concurrent ALTER rolls back a D1 migration batch', async () => {
+		const db = env.NOTICE_USER_DB;
+		const batches = [];
+		const concurrent = {
+			prepare: sql => db.prepare(sql),
+			async batch(statements) {
+				batches.push(statements.length);
+				if (batches.length === 1) {
+					// Different initializer commits after PRAGMA, before this batch.
+					await db.prepare('ALTER TABLE user ADD COLUMN totp_key_version INTEGER NOT NULL DEFAULT 1').run();
+				}
+				return db.batch(statements);
+			}
+		};
+		try {
+			await db.prepare("CREATE TABLE user (user_id INTEGER PRIMARY KEY, security_keys TEXT NOT NULL DEFAULT '[]')").run();
+			await db.prepare("INSERT INTO user (user_id,security_keys) VALUES (1,'[{}]')").run();
+			await dbInit.v3_8DB({ env: { USER_DB: concurrent } });
+			await dbInit.v3_8DB({ env: { USER_DB: concurrent } });
+			expect(batches).toEqual([5, 4]);
+			expect(await db.prepare('SELECT * FROM user').first()).toEqual({
+				user_id: 1, security_keys: '[{}]', totp_enabled: 0, totp_secret: '',
+				totp_key_version: 1, totp_backup_codes: '[]', totp_created_at: ''
+			});
+		} finally {
+			await db.prepare('DROP TABLE IF EXISTS user').run();
+		}
+	});
+
 	it('adds the official marker to a legacy mail DB and only restores receipt-backed notices', async () => {
 		const db = env.NOTICE_MAIL_DB;
 		const legacy = { env: { ...env, MAIL_DB: db } };

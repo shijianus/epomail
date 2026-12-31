@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import { getTableColumns } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import emailService from '../src/service/email-service.js';
+import starService from '../src/service/star-service.js';
 import emailCrypto from '../src/utils/email-crypto-utils.js';
 import { dbInit } from '../src/init/init.js';
 import email from '../src/entity/email.js';
@@ -35,6 +36,263 @@ beforeAll(async () => {
 });
 beforeEach(() => vi.spyOn(emailService, 'ensureWelcomeEmailForUser').mockResolvedValue(null));
 afterEach(() => vi.restoreAllMocks());
+
+// Each case owns only the range it inserts into the isolated mailbox.
+async function withMessages(n, run) {
+	let last = 100;
+	async function add(amount, subject = 'Budget review') {
+		if (!amount) return;
+		const first = last + 1;
+		last += amount;
+		await db.prepare(`INSERT INTO email(email_id,user_id,account_id,type,is_del,is_spam,is_official,subject,text,content,status,send_email,to_email)
+			WITH RECURSIVE n(i) AS (VALUES(?) UNION ALL SELECT i+1 FROM n WHERE i<?)
+			SELECT i,4,1,0,0,0,0,?,'agenda','item',0,'alice@example.com','bob@example.net' FROM n`)
+			.bind(first, last, subject).run();
+	}
+	try {
+		await add(n);
+		await run(add);
+	} finally {
+		await db.batch([
+			db.prepare('DELETE FROM star WHERE user_id=? AND email_id BETWEEN 101 AND ?').bind(uid, last),
+			db.prepare('DELETE FROM email WHERE user_id=? AND email_id BETWEEN 101 AND ?').bind(uid, last)
+		]);
+	}
+}
+
+it.each([20, 21, 25, 41])('advances across all %i arrivals without skipping the oldest unseen ID', n => withMessages(n, async () => {
+	const c = context();
+	const latest = (cursor, incremental) => emailService.latest(c, { emailId: cursor, accountId: 1, allReceive: 0, incremental }, uid);
+	expect((await latest(100))[0].emailId).toBe(100+n);
+	const seen = [];
+	for (let page = 0; page < 4; page++) {
+		const batch = await latest(seen.at(-1) || 100, '1');
+		expect(batch.length).toBeLessThanOrEqual(20);
+		seen.push(...batch.reverse().map(row => row.emailId));
+	}
+	expect(seen).toEqual(Array.from({length:n}, (_,i) => i+101));
+}));
+
+it('uses the same folder scope for the initial page and polling', () => withMessages(5, async () => {
+	const c = context();
+	await db.prepare(`UPDATE email SET is_spam=(email_id=102), is_del=(email_id=103), type=(email_id=105),
+		snoozed_time=CASE WHEN email_id=104 THEN '2030-01-01' END WHERE email_id BETWEEN 101 AND 105`).run();
+	for (const folder of [undefined, 'spam', 'trash', 'snoozed', 'all']) {
+		const args = { folder, type: 0, accountId: 1, allReceive: 0 };
+		const page = await emailService.list(c, args, uid);
+		const latest = await emailService.latest(c, { ...args, emailId:100, incremental:'1' }, uid);
+		expect(latest.map(m => m.emailId)).toEqual(page.list.filter(m => m.emailId > 100).map(m => m.emailId));
+	}
+}));
+
+const globalBudget = [106, 105, 104, 103, 102, 101];
+it.each([
+	['is:spam', [102]], ['is:trash', [103]], ['is:sent', [105]], ['from:me', [105]],
+	['global:Budget', globalBudget], ['global: Budget', globalBudget],
+	['global:subject:"Budget review"', globalBudget], ['global:is:trash', [103]]
+])('keeps search scope identical for pages, change markers and incremental polling: %s', (keyword, ids) => withMessages(6, async () => {
+	const c = context();
+	await db.prepare(`UPDATE email SET is_spam=(email_id=102), is_del=(email_id=103), type=(email_id=105)
+		WHERE email_id BETWEEN 101 AND 106`).run();
+	const args = { type: '0', accountId: '1', allReceive: '0', keyword };
+	const page = await emailService.list(c, args, uid);
+	const batch = await emailService.latest(c, { ...args, incremental: '1', emailId: '100' }, uid);
+	expect(page.list.map(row => row.emailId)).toEqual(ids);
+	expect(page.total).toBe(ids.length);
+	expect.soft(page.latestEmail.emailId).toBe(ids[0]);
+	expect(batch.map(row => row.emailId)).toEqual(ids);
+	expect(await emailService.latest(c, { ...args, incremental: '1', emailId: ids[0] }, uid)).toEqual([]);
+}));
+
+it.each([0, 20, 21, 41])('paginates and polls %i strict matches once, ignoring newer nonmatches', n => withMessages(n, async add => {
+	const c = context();
+	const derive = vi.spyOn(emailCrypto, 'getUserEmailCryptoKey');
+	const args = { type: 0, keyword: 'subject:Budget exact:true case:true', size: 20 };
+	const ids = Array.from({ length: n }, (_, i) => 101 + i);
+	if (n) await db.prepare('INSERT INTO star(user_id,email_id) VALUES (4,101),(4,101)').run();
+	await add(1, 'Budgeting');
+	const paged = [];
+	const polled = [];
+	for (let i = 0; i <= Math.ceil(n / 20); i++) {
+		const page = await emailService.list(c, { ...args, emailId: paged.at(-1) }, uid);
+		expect(page.total).toBe(n);
+		expect(page.latestEmail.emailId).toBe(ids.at(-1) || 0);
+		const batch = await emailService.latest(c, { ...args, incremental: '1', emailId: polled.at(-1) || 100 }, uid);
+		expect(batch.map(row => row.emailId)).toEqual(ids.slice(i * 20, i * 20 + 20).reverse());
+		paged.push(...page.list.map(row => row.emailId));
+		polled.push(...batch.reverse().map(row => row.emailId));
+	}
+	expect(polled).toEqual(ids);
+	expect(paged).toEqual([...ids].reverse());
+	expect(derive).not.toHaveBeenCalled();
+}));
+
+it('does not advance past a nonmatch or carry a previous search into its replacement', () => withMessages(1, async add => {
+	const c = context();
+	const find = keyword => emailService.list(c, { keyword }, uid);
+	const before = await find('global:Budget');
+	await add(1, 'Travel');
+	const poll = keyword => emailService.latest(c, { keyword, incremental: 1, emailId: before.latestEmail.emailId }, uid);
+	expect(await poll('global:Budget')).toEqual([]);
+	expect(await find('global:Budget')).toMatchObject({ total: 1, latestEmail: { emailId: 101 } });
+	expect(await find('global:Travel')).toMatchObject({ total: 1, latestEmail: { emailId: 102 } });
+	expect((await poll('global:Travel')).map(row => row.emailId)).toEqual([102]);
+	expect(await find('global:Missing')).toMatchObject({ total: 0, list: [], latestEmail: { emailId: 0 } });
+}));
+
+it.each([1, 2])('uses one key per mixed-history request, including cursor markers and polls (mode=%i)', mode => withMessages(3, async () => {
+	const c = context({ allMailMode: mode });
+	const key = await emailCrypto.getUserEmailCryptoKey(c.env, uid);
+	await db.prepare('UPDATE email SET subject=? WHERE email_id=102').bind(await emailCrypto.encryptText('Budget review', key)).run();
+	await db.prepare("UPDATE email SET subject='Other' WHERE email_id=103").run();
+	const derive = vi.spyOn(emailCrypto, 'getUserEmailCryptoKey');
+	const args = { keyword: 'global:subject:"Budget review"', size: 1, timeSort: 1 };
+	const first = await emailService.list(c, args, uid);
+	expect(first).toMatchObject({ total: 2, list: [{ emailId: 101 }], latestEmail: { emailId: 102, subject: 'Budget review' } });
+	expect(derive).toHaveBeenCalledTimes(1);
+	const next = await emailService.list(c, { ...args, emailId: 101, countTotal: 0 }, uid);
+	expect(next).toMatchObject({ total: null, list: [{ emailId: 102, subject: 'Budget review' }], latestEmail: { emailId: 102 } });
+	expect(derive).toHaveBeenCalledTimes(2);
+	const batch = await emailService.latest(c, { ...args, incremental: 1, emailId: 100 }, uid);
+	expect(batch.map(row => row.emailId)).toEqual([102, 101]);
+	expect(derive).toHaveBeenCalledTimes(3);
+}));
+
+const longAddress = 'delivery-12345678-1234-4123-8123-123456789abc@example.com';
+async function withAdminMail(split, run, settings = {}) {
+	const c = context(settings);
+	const users = split ? env.NOTICE_USER_DB : db;
+	c.env.USER_DB = split ? users : c.env.MAIL_DB;
+	await users.prepare('CREATE TABLE user(user_id INTEGER PRIMARY KEY, email TEXT NOT NULL)').run();
+	try {
+		await users.prepare(`INSERT INTO user(user_id,email) VALUES (91,'owner@example.net'),(92,?)`).bind(longAddress).run();
+		// Include a historical mailbox and a distinct, active mailbox for user 92.
+		// A correspondent using the searched address (205/206) is not its owner.
+		await db.prepare(`INSERT INTO account(account_id,user_id,is_del,email) VALUES
+			(91,91,0,?),(92,92,1,?),(93,92,0,'else@example.net')`).bind(longAddress, longAddress).run();
+		await db.prepare(`INSERT INTO email(email_id,user_id,account_id,type,is_del,is_spam,status,name,subject,send_email,to_email)
+			VALUES (201,91,91,1,0,1,0,'Alice','Budget',?,'other@example.net'),
+			(202,91,91,0,0,0,0,'Alice','Budget','other@example.net',?),
+			(203,92,92,0,0,1,0,'Alice','Budget','other@example.net',?),
+			(204,91,91,0,0,1,6,'Alice','Budget','other@example.net',?),
+			(205,92,93,0,0,1,0,'Bob','Other',?,'else@example.net'),
+			(206,92,93,1,0,1,0,'Bob','Other','else@example.net',?)`)
+			.bind(longAddress, longAddress, longAddress, longAddress, longAddress, longAddress).run();
+		await run(c);
+	} finally {
+		try {
+			await db.batch([
+				db.prepare('DELETE FROM email WHERE user_id IN (91,92) AND email_id BETWEEN 201 AND 206'),
+				db.prepare('DELETE FROM account WHERE user_id IN (91,92) AND account_id BETWEEN 91 AND 93')
+			]);
+		} finally {
+			await users.prepare('DROP TABLE user').run();
+		}
+	}
+}
+
+it.each([false, true])('admin userEmail resolves matching owners and returns an empty page for no owner (split=%s)', split => withAdminMail(split, async c => {
+	const page = await emailService.allList(c, { userEmail: 'Owner@', size: '20' });
+	expect(page.list.map(row => row.emailId)).toEqual([202, 201]);
+	expect(page.list[0].userEmail).toBe('owner@example.net');
+	expect(page.total).toBe(2);
+	expect(page.latestEmail.emailId).toBe(202);
+	expect(await emailService.allList(c, { userEmail: 'absent@example.net' }))
+		.toMatchObject({ list: [], total: 0, latestEmail: { emailId: 0 } });
+}));
+
+it.each([false, true])('admin accountEmail matches the full long address on sender or recipient (split=%s)', split => withAdminMail(split, async c => {
+	for (const accountEmail of ['delivery-', longAddress.toUpperCase()]) {
+		const page = await emailService.allList(c, { accountEmail, size: '20' });
+		expect(page.list.map(row => row.emailId)).toEqual([203, 202, 201]);
+		expect(page.total).toBe(3);
+	}
+	expect(await emailService.allList(c, { accountEmail: longAddress + '.invalid' }))
+		.toMatchObject({ list: [], total: 0, latestEmail: { emailId: 0 } });
+}));
+
+it.each([false, true])('combines owner and mailbox across pages, totals, markers and polls (split=%s)', split => withAdminMail(split, async c => {
+	const args = { userEmail: 'OWNER@example.net', accountEmail: longAddress, name: 'ali', subject: 'budget', size: 1 };
+	const first = await emailService.allList(c, args);
+	const second = await emailService.allList(c, { ...args, emailId: 202 });
+	const ascending = await emailService.allList(c, { ...args, timeSort: '1' });
+	expect(first).toMatchObject({ total: 2, latestEmail: { emailId: 202 }, list: [{ emailId: 202 }] });
+	for (const page of [second, ascending]) {
+		expect(page).toMatchObject({ total: 2, latestEmail: { emailId: 202 }, list: [{ emailId: 201 }] });
+	}
+	const batch = await emailService.allEmailLatest(c, { ...args, incremental: 1, emailId: 200 });
+	expect(batch.map(row => row.emailId)).toEqual([202, 201]);
+	expect(await emailService.allList(c, { ...args, accountEmail: 'other@example.net' }))
+		.toMatchObject({ list: [], total: 0, latestEmail: { emailId: 0 } });
+	expect(await emailService.allEmailLatest(c, { userEmail: 'absent@example.net', incremental: 1, emailId: 0 })).toEqual([]);
+}));
+
+it.each([0, 2])('applies admin privacy before owner filters and excludes saving mail (mode=%i)', mode => withAdminMail(true, async c => {
+	const args = { userEmail: 'owner@', accountEmail: longAddress };
+	const ids = mode === 0 ? [201] : [];
+	const page = await emailService.allList(c, args);
+	expect(page.list.map(row => row.emailId)).toEqual(ids);
+	expect(page.total).toBe(ids.length);
+	expect(page.latestEmail.emailId).toBe(ids[0] || 0);
+	const batch = await emailService.allEmailLatest(c, { ...args, incremental: '1', emailId: '200' });
+	expect(batch.map(row => row.emailId)).toEqual(ids);
+}, { allMailMode: mode }));
+
+it('does not require encryption configuration for strict searches of plaintext rows', () => withMessages(2, async () => {
+	const c = context();
+	const derive = vi.spyOn(emailCrypto, 'getUserEmailCryptoKey');
+	const result = await emailService.list(c, { type: 0, keyword: 'subject:Budget exact:true case:true' }, uid);
+	expect(result.list.map(row => row.emailId)).toEqual([102, 101]);
+	expect(derive).not.toHaveBeenCalled();
+}));
+
+it.each([1, 2])('matches structured queries and starred messages in mailbox mode %i', mode => withMessages(2, async () => {
+	const c = context({ allMailMode: mode });
+	const key = await emailCrypto.getUserEmailCryptoKey(c.env,uid);
+	if (mode === 2) await db.prepare('UPDATE email SET subject=? WHERE email_id=101').bind(await emailCrypto.encryptText('Budget review',key)).run();
+	await db.prepare("UPDATE email SET type=1,subject='Budgeting' WHERE email_id=102").run();
+	await db.prepare('INSERT INTO star(user_id,email_id) VALUES (4,101)').run();
+	const find = async keyword => (await emailService.list(c, { type:0, keyword },uid)).list.map(m => m.emailId);
+	for (const query of ['alice@example.com','from:alice@example.com','to:bob@example.net','subject:"Budget review"',
+		'from:alice subject:Budget body:agenda','global: subject:Budget exact:true','Budget case:true']) {
+		expect(await find(query), query).toEqual([101]);
+	}
+	expect(await find('budget case:true')).toEqual([]);
+	expect(await find('from:me')).toEqual([102]);
+	expect(await find('is:sent')).toEqual([102]);
+	const starred = await starService.list(c, { keyword:'subject:Budget' },uid);
+	expect(starred.list.map(m => m.emailId)).toEqual([101]);
+}));
+
+it.each([0, 1])('returns exact first totals, then scans from the cursor in sort order %i', timeSort => withMessages(1200, async () => {
+	const c = context({ allMailMode:2 });
+	const decrypt = vi.spyOn(emailCrypto, 'decryptEmailList');
+	const query = { type:0, keyword:'from:alice subject:Budget', size:50, timeSort };
+	const first = await emailService.list(c, query, uid);
+	expect(first.total).toBe(1200);
+	expect(decrypt.mock.calls.reduce((n,[rows]) => n + rows.length,0)).toBe(1200);
+	const ids = first.list.map(m => m.emailId);
+	for (let i=0; i<2; i++) {
+		decrypt.mockClear();
+		const next = await emailService.list(c, { ...query, emailId:ids.at(-1), countTotal:'0' }, uid);
+		expect(next.total).toBeNull();
+		expect(decrypt.mock.calls.reduce((n,[rows]) => n + rows.length,0)).toBeLessThanOrEqual(100);
+		ids.push(...next.list.map(m => m.emailId));
+	}
+	expect(ids).toEqual(Array.from({length:150}, (_,i) => timeSort ? 101+i : 1300-i));
+	const legacy = await emailService.list(c, { ...query, emailId:ids.at(-1) }, uid);
+	expect(legacy.total).toBe(1200);
+}), 30000);
+
+it('accepts exactly 10,000 candidates and refuses an incomplete result beyond the limit', () => withMessages(10001, async () => {
+	const c = context({ allMailMode:2 });
+	const query = { type:0, keyword:'from:alice subject:Budget', size:1 };
+	await expect(emailService.list(c, query, uid)).rejects.toMatchObject({errorCode:'search_too_broad'});
+	await db.prepare('DELETE FROM email WHERE email_id=101 AND user_id=4').run();
+	const result = await emailService.list(c,query,uid);
+	expect(result.total).toBe(10000);
+	expect(result.list.map(row => row.emailId)).toEqual([10101]);
+}), 60000);
 
 it('reads a full compatible first page and cursor in one read batch, skipping plaintext key derivation', async () => {
 	const c = context();

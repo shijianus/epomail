@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import worker from '../src/index.js';
 import jwtUtils from '../src/utils/jwt-utils.js';
 import {
-	observeTransport, purgeTransportChecks, recordTransportCheck, transportChecksToday, transportEnabled
+	observeTransport, purgeTransportChecks, recordTransportCheck, transportChecksToday, transportEnabled, transportRetentionDue
 } from '../src/service/transport-security-service.js';
 
 const url = 'https://example.test/api/my/transport-security';
@@ -108,6 +108,18 @@ describe('T01 client to edge observations', () => {
 });
 
 describe('T03 anonymous UTC connection checks', () => {
+	it('uses one existing staging tick even with observations disabled, without duplicating the production nightly job', () => {
+		const staging = { ENVIRONMENT: 'staging', TRANSPORT_INFO_ENABLED: 'false' };
+		const production = { ENVIRONMENT: 'production' };
+		const tick = { cron: '*/5 * * * *', scheduledTime: Date.parse('2026-12-31T16:00:00Z') };
+		expect(transportRetentionDue(tick, staging)).toBe(true);
+		expect(transportRetentionDue(tick, production)).toBe(false);
+		expect(transportRetentionDue({ cron: '0 16 * * *' }, production)).toBe(true);
+		for (const scheduledTime of [undefined, NaN, tick.scheduledTime - 300000, tick.scheduledTime + 300000, tick.scheduledTime + 3600000]) {
+			expect(transportRetentionDue({ ...tick, scheduledTime }, staging)).toBe(false);
+		}
+	});
+
 	it('counts concurrent samples, represents empty denominators and retains exactly 30 UTC dates', async () => {
 		const c = { env };
 		const now = new Date('2026-02-01T00:00:00Z');

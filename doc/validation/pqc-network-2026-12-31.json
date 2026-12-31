@@ -1,0 +1,116 @@
+{
+  "schema": "epomail.pqc.readonly-network.v1",
+  "observedAt": "2026-12-31T08:56:30.404Z",
+  "deployedCandidate": false,
+  "checks": [
+    {
+      "origin": "https://mail.epocanvas.com",
+      "route": "/login/",
+      "at": "2026-12-31T08:56:30.407Z",
+      "status": 200,
+      "type": "text/html",
+      "cfRay": "a728125fa9f2fe0c-SIN",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "bytes": 997,
+      "script": {
+        "path": "/login/assets/index-Cca1EEvM.js",
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 474264
+      }
+    },
+    {
+      "origin": "https://mail.epocanvas.com",
+      "route": "/api/setting/websiteConfig",
+      "at": "2026-12-31T08:56:33.522Z",
+      "status": 200,
+      "type": "application/json",
+      "cfRay": "a728126ad989fe0c-SIN",
+      "cacheControl": "no-store",
+      "bytes": 2165,
+      "applicationCode": 200
+    },
+    {
+      "origin": "https://mail.epocanvas.com",
+      "route": "/api/my/transport-security",
+      "at": "2026-12-31T08:56:34.769Z",
+      "status": 401,
+      "type": "application/json",
+      "cfRay": "a72812727d7efe0c-SIN",
+      "cacheControl": "no-store",
+      "bytes": 64,
+      "applicationCode": 401
+    },
+    {
+      "origin": "https://epomail-staging.epocanvas.workers.dev",
+      "route": "/login/",
+      "at": "2026-12-31T08:56:35.102Z",
+      "status": 302,
+      "type": "text/html; charset=UTF-8",
+      "cfRay": "a728127d8823afe4-SIN",
+      "cacheControl": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+      "bytes": 143,
+      "redirect": "https://pvzos.cloudflareaccess.com/cdn-cgi/access/login/epomail-staging.epocanvas.workers.dev"
+    },
+    {
+      "origin": "https://epomail-staging.epocanvas.workers.dev",
+      "route": "/api/setting/websiteConfig",
+      "at": "2026-12-31T08:56:36.884Z",
+      "status": 302,
+      "type": "text/html; charset=UTF-8",
+      "cfRay": "a72812888c4a7ae1-SIN",
+      "cacheControl": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+      "bytes": 143,
+      "redirect": "https://pvzos.cloudflareaccess.com/cdn-cgi/access/login/epomail-staging.epocanvas.workers.dev"
+    },
+    {
+      "origin": "https://epomail-staging.epocanvas.workers.dev",
+      "route": "/api/my/transport-security",
+      "at": "2026-12-31T08:56:38.813Z",
+      "status": 302,
+      "type": "text/html; charset=UTF-8",
+      "cfRay": "a728128baf75afe4-SIN",
+      "cacheControl": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+      "bytes": 143,
+      "redirect": "https://pvzos.cloudflareaccess.com/cdn-cgi/access/login/epomail-staging.epocanvas.workers.dev"
+    },
+    {
+      "origin": "https://epomail.epocanvas.workers.dev",
+      "route": "/login/",
+      "at": "2026-12-31T08:56:39.140Z",
+      "status": 200,
+      "type": "text/html",
+      "cfRay": "a72812965a86fe14-SIN",
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "bytes": 997,
+      "script": {
+        "path": "/login/assets/index-Cca1EEvM.js",
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 474264
+      }
+    },
+    {
+      "origin": "https://epomail.epocanvas.workers.dev",
+      "route": "/api/setting/websiteConfig",
+      "at": "2026-12-31T08:56:42.050Z",
+      "status": 200,
+      "type": "application/json",
+      "cfRay": "a728129fff31fe14-SIN",
+      "cacheControl": "no-store",
+      "bytes": 2165,
+      "applicationCode": 200
+    },
+    {
+      "origin": "https://epomail.epocanvas.workers.dev",
+      "route": "/api/my/transport-security",
+      "at": "2026-12-31T08:56:43.040Z",
+      "status": 401,
+      "type": "application/json",
+      "cfRay": "a72812a63995fe14-SIN",
+      "cacheControl": "no-store",
+      "bytes": 64,
+      "applicationCode": 401
+    }
+  ]
+}

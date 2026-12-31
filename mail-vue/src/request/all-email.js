@@ -4,14 +4,18 @@ export function allEmailList(params) {
     return http.get('/allEmail/list', {params: {...params}})
 }
 
-export function allEmailDelete(emailIds) {
-    return http.delete('/allEmail/delete?emailIds=' + emailIds)
+export function allEmailDelete(targets) {
+    return http.delete('/allEmail/delete', {data: {targets}})
 }
 
-export function allEmailBatchDelete(params) {
-    return http.delete('/allEmail/batchDelete', {params: params} )
+export function allEmailBatchPreview(params) {
+    return http.get('/allEmail/batchDelete', {params: {...params}})
 }
 
-export function allEmailLatest(emailId) {
-    return http.get('/allEmail/latest', {params: {emailId}, noMsg: true, timeout: 35 * 1000})
+export function allEmailBatchDelete(targets) {
+    return http.delete('/allEmail/batchDelete', {data: {targets}})
+}
+
+export function allEmailLatest(emailId, filters = {}) {
+    return http.get('/allEmail/latest', {params: {...filters, emailId, incremental: 1}, noMsg: true, timeout: 35 * 1000})
 }

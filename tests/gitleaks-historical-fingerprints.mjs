@@ -18,6 +18,11 @@ const example = {
   file: 'mail-vue/src/views/oauth-app/index.vue',
   rule: 'curl-auth-header', lines: [619], end: 620
 };
+const transport = {
+  commit: '391eed2937177d80c6eaaa55b399d5d982548205',
+  file: 'mail-worker/test/transport-security.spec.js',
+  rule: 'generic-api-key', lines: [11, 44], end: 44
+};
 
 test('release and new branches scan all refs; existing feature branches scan their full push', () => {
   const before = hashes.commit;
@@ -52,7 +57,7 @@ test('Gitleaks exceptions match only the reviewed historical occurrences', async
     const repo = join(temp, 'new-commit');
     await mkdir(repo);
     git(repo, ['init', '--quiet']);
-    for (const entry of [hashes, example]) {
+    for (const entry of [hashes, example, transport]) {
       const range = `${entry.commit}^..${entry.commit}`;
       assert.deepEqual(await scan(history, range, null, 1), fingerprints(entry, entry.commit));
       assert.deepEqual(await scan(history, range, ignore, 0), []);
@@ -62,13 +67,17 @@ test('Gitleaks exceptions match only the reviewed historical occurrences', async
       if (entry === hashes) {
         assert.ok(lines.every(line => /^const LEGACY_(SAMPLE|IMAGE)_SECRET_SHA256 = '[a-f0-9]{64}';$/.test(line)));
         assert.ok(source.includes('LEGACY_SECRET_HASHES.has(await sha256Hex(row.client_secret))'));
-      } else {
+      } else if (entry === example) {
         const sample = lines.join('\n').match(/Bearer\s+([a-z_-]+)"/i)?.[1];
         assert.ok(sample && /^epo[_-]access[_-]token[_-](here|demo|test)$/.test(sample));
         const provider = git(root, ['show', entry.commit + ':mail-worker/src/service/oauth-provider-service.js']);
         const verifier = git(root, ['show', entry.commit + ':mail-worker/src/utils/jwt-utils.js']);
         assert.ok(provider.includes('const accessToken = await jwtUtils.generateToken('));
         assert.ok(verifier.includes("token.split('.')") && verifier.includes('!headerB64 || !payloadB64 || !signatureB64'));
+      } else {
+        const group = ['X25519', 'MLKEM768'].join('');
+        assert.match(lines[0].replace(group, 'GROUP'), /^const hybrid = \{ tlsVersion: 'TLSv1\.3', tlsClientKeyExchangeGroup: 'GROUP' \};$/);
+        assert.ok(lines.at(-1).includes('tlsClientKeyExchangeGroup=' + group));
       }
       // Reintroducing the same bytes at the same path/lines in a new commit must alert.
       await mkdir(join(repo, dirname(entry.file)), { recursive: true });
@@ -78,7 +87,7 @@ test('Gitleaks exceptions match only the reviewed historical occurrences', async
     git(repo, ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
       'commit', '-qm', 'reintroduce reviewed examples']);
     const newCommit = git(repo, ['rev-parse', 'HEAD']);
-    const expected = [hashes, example].flatMap(entry => fingerprints(entry, newCommit)).sort();
+    const expected = [hashes, example, transport].flatMap(entry => fingerprints(entry, newCommit)).sort();
     assert.deepEqual(await scan(repo, 'HEAD', ignore, 1), expected);
   } finally {
     await rm(temp, { recursive: true, force: true });

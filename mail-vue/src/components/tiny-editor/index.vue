@@ -1,12 +1,45 @@
 <template>
-  <div class="editor-box" :class="showLoading ? 'editor-box-loading' : ''">
-    <loading class="loading" v-if="showLoading"/>
+  <div class="editor-box" :class="{ 'editor-box-loading': loadState }">
+    <loading class="loading" v-if="loadState === 'loading'"/>
+    <div v-else-if="loadState === 'failed'" class="editor-error" role="alert">
+      <span>{{ t('operateFailed') }}</span>
+      <button type="button" class="el-button el-button--primary" @click="initTinyMCE">{{ t('mailListLoadRetry') }}</button>
+    </div>
     <textarea v-else style="outline: none" :id="editorId" ref="editorRef"></textarea>
   </div>
 </template>
 
+<script>
+// A script can outlive its first editor. Settle it once, even if all drafts closed.
+let pendingScript;
+function loadScript() {
+  if (pendingScript) return pendingScript;
+  pendingScript = new Promise((resolve, reject) => {
+    const src = '/tinymce/tinymce.min.js';
+    const script = document.querySelector(`script[src="${src}"]`) || document.createElement('script');
+    const finish = event => {
+      script.removeEventListener('load', finish);
+      script.removeEventListener('error', finish);
+      if (event.type === 'load' && typeof window.tinymce?.init === 'function') {
+        resolve();
+      } else {
+        script.remove();
+        reject(new Error('TinyMCE unavailable'));
+      }
+    };
+    script.addEventListener('load', finish);
+    script.addEventListener('error', finish);
+    if (!script.src) {
+      script.src = src;
+      document.head.appendChild(script);
+    }
+  }).finally(() => { pendingScript = null; });
+  return pendingScript;
+}
+</script>
+
 <script setup>
-import {ref, onMounted, onBeforeUnmount, watch, nextTick, shallowRef, defineEmits, computed} from 'vue';
+import {ref, onMounted, onBeforeUnmount, watch, nextTick, computed} from 'vue';
 import loading from "@/components/loading/index.vue";
 import {useI18n} from 'vue-i18n'
 import {useUiStore} from '@/store/ui.js'
@@ -15,6 +48,7 @@ import {useSettingStore} from '@/store/setting.js'
 defineExpose({
   clearEditor,
   focus,
+  syncContent,
   getContent,
   setContent,
   execCommand
@@ -32,32 +66,40 @@ const props = defineProps({
 });
 
 
-const {locale} = useI18n()
+const {locale, t} = useI18n()
 const emit = defineEmits(['change','focus']);
-const editor = shallowRef(null);
-const isInitialized = ref(false);
 const editorRef = ref(null);
-const showLoading = ref(false);
+const loadState = ref('');
 const uiStore = useUiStore();
 const settingStore = useSettingStore();
 
-onMounted(() => {
-  initTinyMCE();
-});
+// Only a ready editor can replace this snapshot. An empty body is a valid edit.
+let editor = null;
+let ready = false;
+let html = props.defValue ?? '';
+let bookmark = null;
+let focusOnInit = true;
+let generation = 0;
+let contentVersion = 0;
 
-onBeforeUnmount(() => {
-  destroyEditor();
-});
+onMounted(initTinyMCE);
+onBeforeUnmount(destroyEditor);
 
-watch(() => props.defValue, (newValue) => {
-  if (editor.value && editor.value.getContent() !== newValue) {
-    editor.value.setContent(newValue);
-  }
+watch(() => props.defValue, value => {
+  // A parent echo of our own input must not reset the caret or undo history.
+  if (value !== html) setContent(value);
 });
 
 watch(() => [uiStore.dark, settingStore.lang], () => {
+  if (!editor) return; // The pending script load will use the latest settings.
+  if (ready) {
+    syncContent(editor);
+    focusOnInit = editor.hasFocus();
+    try { bookmark = editor.selection.getBookmark(2, true); }
+    catch { bookmark = null; }
+  }
   destroyEditor();
-  initEditor();
+  initTinyMCE();
 });
 
 const language = computed(() => {
@@ -72,30 +114,32 @@ const language = computed(() => {
 })
 
 function clearEditor() {
-  if (editor.value) {
-    editor.value.setContent('');
+  setContent('');
+}
+
+async function initTinyMCE() {
+  const frame = ++generation;
+  try {
+    if (typeof window.tinymce?.init !== 'function') {
+      loadState.value = 'loading';
+      await loadScript();
+      if (frame !== generation) return;
+    }
+    loadState.value = '';
+    await nextTick(); // The retry button or spinner was in place of the textarea.
+    if (frame === generation) await initEditor(frame);
+  } catch {
+    if (frame !== generation) return;
+    loadState.value = 'failed';
+    destroyEditor(); // Discard any partial instance, not the HTML or bookmark.
   }
 }
 
-function initTinyMCE() {
-  if (window.tinymce) {
-    initEditor();
-  } else {
-    showLoading.value = true;
-    const script = document.createElement('script');
-    script.src = '/tinymce/tinymce.min.js';
-    script.onload = () => initEditor();
-    document.head.appendChild(script);
-    showLoading.value = false;
-  }
-}
-
-function initEditor() {
-  window.tinymce.init({
-    selector: `#${props.editorId}`,
+function initEditor(frame) {
+  return window.tinymce.init({
+    target: editorRef.value,
     statusbar: false,
     height: "100%",
-    auto_focus: true,
     //relative_urls: false,  //阻止 img标签域名和网站域名相同 自动把链接转换相对路径
     //remove_script_host: false, // 阻止删除 URL 中的域名
     forced_root_block: 'div',
@@ -120,38 +164,47 @@ function initEditor() {
     license_key: 'gpl',
     noneditable_class: 'mceNonEditable',
     setup: (ed) => {
-      editor.value = ed;
-      ed.on('init', () => {
-        ed.setContent(props.defValue);
-        isInitialized.value = true;
-      });
-      ed.on('input change', () => {
-        const content = ed.getContent();
-        const text = ed.getContent({format: 'text'});
-        emit('change', content, text);
-      });
+      if (frame !== generation) return;
+      editor = ed;
+      ed.on('input change undo redo', () => syncContent(ed));
       ed.on('focus', () => {
-        emit('focus', focus);
-      })
+        if (ready && ed === editor) emit('focus', focus);
+      });
     },
-    autofocus: true,
+    // TinyMCE places the initial caret after firing 'init'. Restore it afterwards.
+    init_instance_callback: (ed) => {
+      if (ed !== editor || ready) return;
+      applyContent();
+      if (focusOnInit) ed.focus();
+      if (bookmark) {
+        try { ed.selection.moveToBookmark(bookmark); }
+        catch { /* The restored markup may no longer contain the old selection. */ }
+        bookmark = null;
+      }
+    },
     branding: false,
     file_picker_types: 'image',
     image_dimensions: false,
     image_description: false,
     link_title: false,
     dialog_type: 'none',
-    file_picker_callback: (callback, value, meta) => {
+    file_picker_callback: (callback) => {
+      if (!ready || frame !== generation) return;
+      const ed = editor;
+      const version = contentVersion;
+      const active = () => ed === editor && version === contentVersion;
       const input = document.createElement('input');
       input.setAttribute('type', 'file');
       input.setAttribute('accept', 'image/*');
 
-      input.addEventListener('change', async (e) => {
-        let file = e.target.files[0];
+      input.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file || !active()) return;
         const reader = new FileReader();
         reader.onload = () => {
+          if (!active()) return;
           const id = 'blobid' + (new Date()).getTime();
-          const blobCache = tinymce.activeEditor.editorUpload.blobCache;
+          const blobCache = ed.editorUpload.blobCache;
           const base64 = reader.result.split(',')[1];
           const blobInfo = blobCache.create(id, file, base64);
           blobCache.add(blobInfo);
@@ -166,34 +219,49 @@ function initEditor() {
   });
 }
 
+function syncContent(ed = editor) {
+  if (!ready || ed !== editor) return;
+  // Normal HTML serialization resolves TinyMCE's cached blob URLs before destroy.
+  const content = ed.getContent();
+  if (content === html) return;
+  html = content;
+  emit('change', html, ed.getContent({format: 'text'}));
+}
+
+function applyContent() {
+  ready = false;
+  editor.resetContent(html);
+  // Record TinyMCE's normalized markup without treating hydration as an edit.
+  html = editor.getContent();
+  ready = true;
+}
+
 function focus() {
-  nextTick(() => {
-    editor.value.focus()
-  })
+  if (ready) editor.focus();
+  else focusOnInit = true;
 }
 
 function getContent() {
-  return editor.value ? editor.value.getContent() : ''
+  return ready ? editor.getContent() : html;
 }
 
 function setContent(content) {
-  if (editor.value) {
-    editor.value.setContent(content || '');
-  }
+  contentVersion++; // A clear can happen while a picker is open on this same instance.
+  html = content ?? '';
+  bookmark = null;
+  if (ready) applyContent();
 }
 
 function execCommand(cmd, value = null) {
-  if (editor.value) {
-    editor.value.execCommand(cmd, false, value);
-  }
+  if (ready) editor.execCommand(cmd, false, value);
 }
 
-
 function destroyEditor() {
-  if (editor.value) {
-    editor.value.destroy();
-    editor.value = null;
-  }
+  generation++;
+  ready = false;
+  const previous = editor;
+  editor = null;
+  previous?.destroy();
 }
 </script>
 
@@ -211,6 +279,15 @@ function destroyEditor() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.editor-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--el-text-color-primary);
 }
 
 :deep(.tox-editor-header),

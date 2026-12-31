@@ -20,12 +20,19 @@
             </span>
           </el-tooltip>
           <el-tooltip :content="$t('reportSpam')" placement="bottom" v-if="emailStore.contentData.delType !== 'physics'">
-            <span class="action-icon-wrap" role="button" tabindex="0" @click="handleReportSpam">
+            <span class="action-icon-wrap" role="button" tabindex="0" @click="handleReportSpam()">
               <Icon class="icon btn-spam" icon="fluent:shield-dismiss-20-regular" width="20" height="20"/>
             </span>
           </el-tooltip>
-          <el-tooltip :content="$t('delete') || 'Delete'" placement="bottom" v-if="hasPerm('email:delete')">
-            <span class="action-icon-wrap" role="button" tabindex="0" @click="handleDelete">
+          <el-tooltip :content="mailActionLabel(t, 'restore', readerScope)" placement="bottom" v-if="readerKind === 'purge'">
+            <span class="action-icon-wrap" role="button" tabindex="0" data-testid="mail-thread-restore"
+                  :aria-label="mailActionLabel(t, 'restore', readerScope)" @click="handleRestore()" @keydown.enter="handleRestore()">
+              <Icon class="icon" icon="ic:outline-restore" width="20" height="20"/>
+            </span>
+          </el-tooltip>
+          <el-tooltip :content="mailActionLabel(t, readerKind, readerScope)" placement="bottom" v-if="hasPerm('email:delete')">
+            <span class="action-icon-wrap" role="button" tabindex="0" data-testid="mail-thread-delete"
+                  :aria-label="mailActionLabel(t, readerKind, readerScope)" @click="handleDelete()" @keydown.enter="handleDelete()">
               <Icon class="icon btn-delete" icon="fluent:delete-20-regular" width="20" height="20"/>
             </span>
           </el-tooltip>
@@ -93,7 +100,11 @@
             </template>
             <div class="move-to-menu">
               <div class="move-menu-title">{{ $t('moveTo') }}</div>
-              <div class="move-menu-item" @click="handleMoveTo('inbox')">
+              <div class="move-menu-item" v-if="readerKind === 'purge'" @click="handleRestore()">
+                <Icon icon="ic:outline-restore" width="16" />
+                <span>{{ mailActionLabel(t, 'restore', readerScope) }}</span>
+              </div>
+              <div v-else class="move-menu-item" @click="handleMoveTo('inbox')">
                 <Icon icon="fluent:mail-inbox-16-regular" width="16" />
                 <span>{{ $t('moveToInbox') }}</span>
               </div>
@@ -101,9 +112,9 @@
                 <Icon icon="fluent:shield-dismiss-16-regular" width="16" />
                 <span>{{ $t('moveToSpam') }}</span>
               </div>
-              <div class="move-menu-item" @click="handleMoveTo('trash')">
+              <div v-if="readerKind === 'trash' && hasPerm('email:delete')" class="move-menu-item" @click="handleMoveTo('trash')">
                 <Icon icon="fluent:delete-16-regular" width="16" />
-                <span>{{ $t('moveToTrash') }}</span>
+                <span>{{ mailActionLabel(t, 'trash', readerScope) }}</span>
               </div>
             </div>
           </el-popover>
@@ -222,6 +233,7 @@
           <template v-for="(msg, index) in threadMessages" :key="msg.emailId">
             <div 
               class="thread-msg-item"
+              :data-email-id="msg.emailId"
               :class="{ 
                 'is-collapsed': !isMsgExpanded(msg.emailId, index), 
                 'is-last': index === threadMessages.length - 1,
@@ -440,7 +452,7 @@
                             </span>
                           </el-tooltip>
                           <el-dropdown trigger="click" @command="(cmd) => handleMsgMoreCommand(cmd, msg)">
-                            <span class="msg-act-icon btn-msg-more" role="button" tabindex="0">
+                            <span class="msg-act-icon btn-msg-more" data-testid="mail-message-more" role="button" tabindex="0">
                               <Icon icon="fluent:more-vertical-20-regular" width="17" height="17" />
                             </span>
                             <template #dropdown>
@@ -485,9 +497,13 @@
                                   <Icon icon="fluent:print-20-regular" width="15" style="margin-right: 8px;" />
                                   {{ $t('printEmail') }}
                                 </el-dropdown-item>
-                                <el-dropdown-item command="delete" style="color: #ef4444;" v-if="hasPerm('email:delete')">
+                                <el-dropdown-item command="restore" data-testid="mail-message-restore" v-if="readerKind === 'purge'">
+                                  <Icon icon="ic:outline-restore" width="15" style="margin-right: 8px;" />
+                                  {{ mailActionLabel(t, 'restore', 'single') }}
+                                </el-dropdown-item>
+                                <el-dropdown-item command="delete" data-testid="mail-message-delete" style="color: #ef4444;" v-if="hasPerm('email:delete')">
                                   <Icon icon="fluent:delete-20-regular" width="15" style="margin-right: 8px;" />
-                                  {{ $t('delete') }}
+                                  {{ mailActionLabel(t, readerKind, 'single') }}
                                 </el-dropdown-item>
                               </el-dropdown-menu>
                             </template>
@@ -595,7 +611,8 @@
               </div>
 
               <el-scrollbar class="htm-scrollbar" :class="(!msg.attList || msg.attList.length === 0) ? 'bottom-distance' : ''">
-                <ShadowHtml class="shadow-html" :official="msg.isOfficial === 1" :html="formatImage(displayedContent(msg))" :message-key="msg.emailId || msg.hash" :trusted-image-urls="trustedImageUrls" v-if="msg.content || translatedHtmlMap[msg.emailId]" />
+                <el-button v-if="failedImages(displayedContent(msg))" link type="primary" @click="refreshAttachments()">{{ $t('attachments') }} · {{ $t('mailListLoadRetry') }}</el-button>
+                <ShadowHtml v-attachment-images class="shadow-html" :official="msg.isOfficial === 1" :html="formatImage(displayedContent(msg))" :message-key="msg.emailId || msg.hash" :trusted-image-urls="trustedImageUrls" v-if="msg.content || translatedHtmlMap[msg.emailId]" />
                 <pre v-else class="email-text" >{{ displayedText(msg) }}</pre>
               </el-scrollbar>
 
@@ -606,18 +623,23 @@
                 </div>
                 <div class="att-box">
                   <div class="att-item" v-for="att in msg.attList" :key="att.attId">
-                    <div class="att-icon" @click="showImage(att.key)">
+                    <div class="att-icon" @click="showImage(att)">
                       <Icon v-bind="getIconByName(att.filename)" />
                     </div>
-                    <div class="att-name" @click="showImage(att.key)">
+                    <div class="att-name" @click="showImage(att)">
                       {{ att.filename }}
                     </div>
                     <div class="att-size">{{ formatBytes(att.size) }}</div>
                     <div class="opt-icon att-icon">
-                      <Icon v-if="isImage(att.filename)" icon="hugeicons:view" width="22" height="22" @click="showImage(att.key)"/>
-                      <a :href="attachmentUrl(att)" download>
-                        <Icon icon="system-uicons:push-down" width="22" height="22"/>
+                      <Icon v-if="isImage(att.filename)" icon="hugeicons:view" width="22" height="22" @click="showImage(att)"/>
+                      <a v-if="downloadUrl(att)" :href="downloadUrl(att)" :download="publicDomain ? '' : att.filename" @click="downloadAttachment(att, $event)">
+                        <Icon v-if="publicDomain" icon="system-uicons:push-down" width="22" height="22"/>
+                        <span v-else>{{ $t('saveToLocalDeviceHint') }}</span>
                       </a>
+                      <el-button v-else link :loading="attachmentState(att) === 'loading'" :aria-label="$t('saveToLocalDeviceHint') + ' ' + att.filename" @click="downloadAttachment(att)">
+                        <span v-if="attachmentState(att) === 'failed'">{{ $t('mailListLoadRetry') }}</span>
+                        <Icon v-else icon="system-uicons:push-down" width="22" height="22"/>
+                      </el-button>
                     </div>
                   </div>
                 </div>
@@ -854,7 +876,7 @@
         v-if="showPreview"
         :url-list="srcList"
         show-progress
-        @close="showPreview = false"
+        @close="closePreview"
     />
   </div>
 </template>
@@ -867,7 +889,6 @@ import {reactive, ref, computed, watch, onMounted, onUnmounted, nextTick} from "
 import {useRouter} from 'vue-router'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {
-  emailDelete,
   emailRead,
   emailReportNotSpam,
   emailReportSpam,
@@ -883,15 +904,15 @@ import {useUserStore} from "@/store/user.js";
 import {formatDetailDate} from "@/utils/day.js";
 import {starAdd, starCancel} from "@/request/star.js";
 import {getExtName, formatBytes} from "@/utils/file-utils.js";
-import {useAttachmentUrls} from "@/utils/attachment-urls.js";
+import {useReaderAttachments} from "@/utils/attachment-urls.js";
 import {getIconByName} from "@/utils/icon-utils.js";
-import {allEmailDelete} from "@/request/all-email.js";
+import {affectedMail, deletionKind, mailActionLabel} from '@/utils/mail-actions.js';
 import {useUiStore} from "@/store/ui.js";
 import {useI18n} from "vue-i18n";
 import {EmailUnreadEnum} from "@/enums/email-enum.js";
 import {hasPerm} from "@/perm/perm.js";
 import {getLabelDisplayName} from "@/utils/label-i18n.js";
-import {getThreadKey} from "@/utils/thread-utils.js";
+import {readerThread} from '@/utils/thread-utils.js';
 import {getPredefinedTranslation, getContentProcessingPolicy, prepareMailTranslation} from "@/utils/mail-translation-helper.js";
 import {useSettingStore} from "@/store/setting.js";
 
@@ -908,31 +929,14 @@ const srcList = reactive([])
 const { t } = useI18n()
 
 // Conversation Thread Messages
-const threadMessages = computed(() => {
-  if (!email) return []
-  if (!uiStore.conversationView) return [email]
+function getThreadMessages(email) {
+  return readerThread(email, emailStore.emailScroll?.emailList, uiStore.conversationView)
+}
 
-  if (email.threadEmails && email.threadEmails.length > 1) {
-    return [...email.threadEmails].sort((a, b) => new Date(a.createTime || 0) - new Date(b.createTime || 0) || a.emailId - b.emailId)
-  }
-
-  // Fallback: check if other emails in the active emailScroll list match this thread
-  const scrollInst = emailStore.emailScroll?.value || emailStore.emailScroll
-  const list = scrollInst?.emailList
-  if (Array.isArray(list) && list.length > 0) {
-    const key = getThreadKey(email)
-    if (key) {
-      const matched = list.filter(item => !item.expand && getThreadKey(item) === key)
-      if (matched.length > 1) {
-        return [...matched].sort((a, b) => new Date(a.createTime || 0) - new Date(b.createTime || 0) || a.emailId - b.emailId)
-      }
-    }
-  }
-
-  return [email]
-})
-
-const { formatImage, attachmentUrl, trustedImageUrls } = useAttachmentUrls(() => threadMessages.value)
+const {
+  threadMessages, formatImage, attachmentUrl, trustedImageUrls, publicDomain, attachmentState, readAttachment,
+  downloadAttachment, downloadUrl, failedImages, refreshAttachments, vAttachmentImages
+} = useReaderAttachments(() => emailStore.contentData.email, getThreadMessages, closePreview)
 
 const expandedMap = reactive({})
 function isMsgExpanded(emailId, index) {
@@ -945,6 +949,7 @@ function isMsgExpanded(emailId, index) {
 
 function toggleMsg(emailId, index) {
   expandedMap[emailId] = !isMsgExpanded(emailId, index)
+  if (expandedMap[emailId]) refreshAttachments()
 }
 
 const isAllExpanded = computed(() => {
@@ -956,6 +961,7 @@ function toggleExpandAll() {
   threadMessages.value.forEach(m => {
     expandedMap[m.emailId] = target
   })
+  if (target) refreshAttachments()
 }
 
 function openReplyMsg(msg) {
@@ -1068,17 +1074,34 @@ function toMessage(message) {
   return  message ? JSON.parse(message).message : '';
 }
 
-function showImage(key) {
-  if (!isImage(key)) return;
-  const url = attachmentUrl(key)
-  if (!url) return
-  srcList.length = 0
-  srcList.push(url)
-  showPreview.value = true
+let previewRequest = 0
+function closePreview() {
+  previewRequest++
+  showPreview.value = false
+  const url = srcList.pop()
+  if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
+}
+onUnmounted(closePreview)
+
+function showImage(att) {
+  if (!isImage(att.filename) || attachmentState(att) === 'loading') return
+  closePreview()
+  const request = previewRequest
+  if (publicDomain.value) {
+    const url = attachmentUrl(att)
+    if (url) srcList.push(url)
+    showPreview.value = !!url
+    return
+  }
+  return readAttachment(att, blob => {
+    if (request !== previewRequest) return
+    srcList.push(URL.createObjectURL(blob))
+    showPreview.value = true
+  })
 }
 
 function isImage(filename) {
-  return ['png', 'jpg', 'jpeg', 'bmp', 'gif','jfif'].includes(getExtName(filename))
+  return ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'jfif', 'webp', 'avif'].includes(getExtName(filename || ''))
 }
 
 function formateReceive(recipient) {
@@ -1243,7 +1266,7 @@ const handleBlockSender = (msg) => {
     });
     userSetCustomLabels(JSON.stringify({ allLabels: uiStore.allLabels })).then(() => {
       ElMessage.success(t('filterCreatedSuccess'));
-      handleReportSpam();
+      handleReportSpam(target);
     });
   }).catch(() => {});
 };
@@ -1378,36 +1401,27 @@ const handleBack = () => {
   emailStore.closeEmail()
 }
 
-const handleDelete = () => {
-  ElMessageBox.confirm(t('delEmailConfirm'), {
-    confirmButtonText: t('confirm'),
-    cancelButtonText: t('cancel'),
-    type: 'warning'
-  }).then(() => {
-    if (emailStore.contentData.delType === 'logic') {
-      emailDelete(email.emailId).then(() => {
-        ElMessage({
-          message: t('delSuccessMsg'),
-          type: 'success',
-          plain: true,
-        })
-        emailStore.deleteIds = [email.emailId]
-        emailStore.refreshSidebarStats();
-      })
-    } else  {
-      allEmailDelete(email.emailId).then(() => {
-        ElMessage({
-          message: t('delSuccessMsg'),
-          type: 'success',
-          plain: true,
-        })
-        emailStore.deleteIds = [email.emailId]
-        emailStore.refreshSidebarStats();
-      })
-    }
+const readerKind = computed(() => deletionKind(router.currentRoute.value.name, emailStore.contentData.email))
+const readerScope = computed(() => threadMessages.value.length > 1 ? 'thread' : 'single')
 
-    emailStore.contentData.email = null
+function runReaderAction(kind, msg) {
+  const fromTrash = readerKind.value === 'purge'
+  const scope = msg ? 'single' : readerScope.value
+  return emailStore.runMailAction({
+    kind, scope, fromTrash,
+    current: () => emailStore.contentData.email?.emailId === email.emailId &&
+      (kind === 'restore' ? fromTrash : hasPerm('email:delete') && readerKind.value === kind),
+    // A message-menu command can never fall back to the outer representative.
+    getMessages: () => msg ? threadMessages.value.filter(item => item === msg) : threadMessages.value
   })
+}
+
+function handleDelete(msg) {
+  return runReaderAction(readerKind.value, msg)
+}
+
+function handleRestore(msg) {
+  return runReaderAction('restore', msg)
 }
 
 const reportDialogVisible = ref(false);
@@ -1417,28 +1431,40 @@ const reportForm = reactive({
   reason: ''
 });
 
-const handleReportSpam = () => {
+let reportTarget;
+const handleReportSpam = (msg = email) => {
+  if (isReportingSpam.value || !msg?.emailId) return;
+  const { emailId, userId, accountId } = msg;
+  reportTarget = { emailId, userId, accountId, route: router.currentRoute.value, viewKey: emailStore.emailScroll?.viewKey };
   reportForm.category = 'spam';
   reportForm.reason = '';
   reportDialogVisible.value = true;
 };
 
 const submitReportSpam = async () => {
+  const target = reportTarget;
+  if (!reportDialogVisible.value || !target || isReportingSpam.value) return;
+  if (emailStore.contentData.email !== email || router.currentRoute.value !== target.route ||
+      emailStore.emailScroll?.viewKey !== target.viewKey || !threadMessages.value.some(msg =>
+        msg.emailId === target.emailId && msg.userId === target.userId && msg.accountId === target.accountId)) {
+    reportDialogVisible.value = false;
+    return ElMessage({ message: t('mailTargetsChanged'), type: 'warning', plain: true });
+  }
   isReportingSpam.value = true;
   try {
-    await emailReportSpam([email.emailId], {
+    const data = await emailReportSpam([target.emailId], {
       reportCategory: reportForm.category,
       reportReason: reportForm.reason
     });
+    const ids = affectedMail(data, [target]);
+    reportDialogVisible.value = false;
+    emailStore.applyMailChange({ ids: ids || [], viewKey: target.viewKey, recheck: !ids?.length });
+    emailStore.refreshSidebarStats();
     ElMessage({
-      message: t('reportSpamSuccess'),
-      type: 'success',
+      message: ids?.length ? t('reportSpamSuccess') : ids ? t('mailActionNone', { action: t('reportSpam') }) : t('mailActionUnknown'),
+      type: ids?.length ? 'success' : 'warning',
       plain: true,
     });
-    reportDialogVisible.value = false;
-    emailStore.deleteIds = [email.emailId];
-    emailStore.refreshSidebarStats();
-    emailStore.contentData.email = null;
   } catch (err) {
     console.error(err);
     ElMessage.error(t('operateFailedRetry'));
@@ -1853,16 +1879,18 @@ const handleMsgMoreCommand = (command, msg) => {
     handleBlockSender(msg);
   } else if (command === 'filter') {
     openFilterDialog(msg);
-  } else if (command === 'spam') {
-    handleReportSpam();
+  } else if (command === 'spam' && msg) {
+    handleReportSpam(msg);
   } else if (command === 'print') {
     printSingleMsg(msg);
   } else if (command === 'downloadEml') {
     handleDownloadEml(msg);
   } else if (command === 'viewHeaders') {
     handleViewRawHeaders(msg);
-  } else if (command === 'delete') {
-    handleDelete();
+  } else if (command === 'delete' && msg) {
+    return handleDelete(msg);
+  } else if (command === 'restore' && msg) {
+    return handleRestore(msg);
   }
 };
 

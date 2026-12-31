@@ -21,7 +21,7 @@ import { clearNoOne } from './service/mail-lifecycle-service.js';
 import forwardService from './service/mail-forward-service.js';
 import { readAuthorizedSession } from './utils/session-auth-store.js';
 import {
-	observeTransport, purgeTransportChecks, transportEnabled, TRANSPORT_OBSERVATION, TRANSPORT_PATH
+	observeTransport, purgeTransportChecks, transportEnabled, transportRetentionDue, TRANSPORT_OBSERVATION, TRANSPORT_PATH
 } from './service/transport-security-service.js';
 
 function scheduledTimingSafeEqual(a, b) {
@@ -344,7 +344,7 @@ export default {
 				if (!r.meta?.changes) break;
 			}
 		});
-		if (c?.cron === '0 16 * * *') {
+		if (transportRetentionDue(c, env)) {
 			await run('transport_check_retention', () => purgeTransportChecks({ env }));
 		}
 		if (c?.cron === '*/30 * * * *') {

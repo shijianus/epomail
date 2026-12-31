@@ -859,6 +859,33 @@ html:not(.dark) .el-popper .el-popper__arrow::before {
     gap: 12px !important;
 }
 
+.mail-action-confirm .el-message-box__message {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.mail-action-confirm .mail-action-warning {
+    color: var(--el-color-danger);
+    font-weight: 600;
+}
+.mail-action-confirm .mail-action-targets {
+    max-height: min(42vh, 360px);
+    overflow-y: auto;
+    margin-top: 8px;
+}
+.mail-action-confirm [data-mail-target] {
+    border-top: 1px solid var(--el-border-color-lighter);
+    padding-block: 8px;
+}
+.mail-action-confirm .el-message-box__btns {
+    flex-wrap: wrap;
+}
+.mail-action-confirm .el-message-box__btns .el-button {
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    margin-left: 0;
+}
+
 /* High-risk confirmation dialog styles */
 .el-message-box.high-risk-modal, .el-message-box.welcome-confirm-box {
     border-top: 4px solid #ef4444 !important;

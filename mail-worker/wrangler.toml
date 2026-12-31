@@ -57,6 +57,7 @@ crons = ["0 16 * * *", "*/5 * * * *"]	#每天夜间例行任务 + 每5分钟通�
 
 [vars]
 ENVIRONMENT = "production"
+TRANSPORT_INFO_ENABLED = "false"
 # Enable only with a verified PAT resource server; existing tokens can always be listed/revoked.
 ENABLE_PAT_ISSUANCE = "false"
 ALLOW_URL_INIT = "false"
@@ -151,6 +152,8 @@ crons = ["*/5 * * * *"]
 # Staging 环境变量隔离配置
 [env.staging.vars]
 ENVIRONMENT = "staging"
+# 仅在受保护的预发布环境观测连接，不开启附件新写或加密信。
+TRANSPORT_INFO_ENABLED = "true"
 ENABLE_PAT_ISSUANCE = "false"
 ALLOW_URL_INIT = "false"
 # 预发布域名与管理员配置

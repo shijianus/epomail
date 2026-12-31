@@ -27,7 +27,7 @@
 		"drizzle-orm": "^0.45.4",
 		"hono": "^4.13.18",
 		"i18next": "^25.3.2",
-		"linkedom": "^0.18.10",
+		"linkedom": "^0.18.15",
 		"postal-mime": "^2.4.3",
 		"resend": "^6.4.1",
 		"ua-parser-js": "^2.0.10",
@@ -40,6 +40,7 @@
 			"sharp"
 		],
 		"overrides": {
+			"htmlparser2>domutils": "4.1.2",
 			"fast-xml-parser": "^5.11.2",
 			"form-data": "^4.0.6",
 			"uuid": "^11.1.1",

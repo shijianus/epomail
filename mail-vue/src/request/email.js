@@ -2,11 +2,15 @@ import http from '@/axios/index.js';
 import { clearComposeIdempotencyKey, idempotencyKeyForCompose } from '@/utils/tab-session.js';
 
 export function emailList(accountId, allReceive, emailId, timeSort, size, type, folder, keyword) {
-    return http.get('/email/list', {params: {accountId, allReceive, emailId, timeSort, size, type, folder, keyword}})
+    return http.get('/email/list', {params: {accountId, allReceive, emailId, timeSort, size, type, folder, keyword,
+        countTotal: emailId && keyword ? 0 : undefined}})
 }
 
-export function emailDelete(emailIds, physical = false) {
-    return http.delete('/email/delete', {params: {emailIds, physical}})
+export function emailDelete(emailIds, physical = false, fromTrash = false, fromSpam = false) {
+    const ids = Array.isArray(emailIds) ? emailIds.join(',') : emailIds
+    const params = {emailIds: ids, physical, fromTrash: fromTrash ? 1 : undefined}
+    if (fromSpam) params.fromSpam = 1
+    return http.delete('/email/delete', {params})
 }
 
 export function emailSpam(emailIds, isSpam) {
@@ -17,8 +21,8 @@ export function emailSnooze(emailIds, time, endTime) {
     return http.put('/email/snooze', {emailIds, time, endTime})
 }
 
-export function emailRestore(emailIds) {
-    return http.put('/email/restore', {emailIds})
+export function emailRestore(emailIds, fromTrash = false) {
+    return http.put('/email/restore', {emailIds, fromTrash: fromTrash ? 1 : undefined})
 }
 
 export function emailReportNotSpam(emailIds) {
@@ -41,8 +45,8 @@ export function emailTranslate(params, config = {}) {
     return http.post('/email/translate', params, { noMsg: true, timeout: 90 * 1000, ...config })
 }
 
-export function emailLatest(emailId, accountId, allReceive) {
-    return http.get('/email/latest', {params: {emailId, accountId, allReceive}, noMsg: true, timeout: 35 * 1000})
+export function emailLatest(emailId, accountId, allReceive, folder, keyword) {
+    return http.get('/email/latest', {params: {emailId, accountId, allReceive, folder, keyword: keyword || undefined, incremental: 1}, noMsg: true, timeout: 35 * 1000})
 }
 
 export function emailRead(emailIds, unread) {

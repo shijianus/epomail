@@ -17,7 +17,7 @@
         <span class="search-icon" @click="handleSearch" :title="$t('search') || 'Search'">
           <Icon icon="lucide:search" width="18" height="18"/>
         </span>
-        <input ref="searchInputRef" type="text" :placeholder="isSettingsMode && route.name !== 'manage-mail' ? (route.name === 'manage-audit' ? $t('auditSearchCasesPlaceholder') : (route.name === 'data-setting' ? $t('searchSettingsOrApps') : $t('searchSettings'))) : route.name === 'manage-mail' ? $t('searchAllMail') : $t('searchMail')" v-model="emailStore.searchKeyword" @input="handleSearchInput" @keyup.enter="handleSearch" @keydown.tab.prevent="handleTabComplete" @focus="searchFocus = true" @blur="onSearchBlur" />
+        <input ref="searchInputRef" data-testid="mail-search" type="text" :placeholder="isSettingsMode && route.name !== 'manage-mail' ? (route.name === 'manage-audit' ? $t('auditSearchCasesPlaceholder') : (route.name === 'data-setting' ? $t('searchSettingsOrApps') : $t('searchSettings'))) : route.name === 'manage-mail' ? $t('searchAllMail') : $t('searchMail')" v-model="emailStore.searchKeyword" @input="handleSearchInput" @keyup.enter="handleSearch" @keydown.tab.prevent="handleTabComplete" @focus="searchFocus = true" @blur="onSearchBlur" />
         <span class="clear-icon" v-show="emailStore.searchKeyword" @mousedown.prevent @click.stop="clearSearch" :title="$t('clear')">
           <Icon icon="lucide:x" width="15" height="15"/>
         </span>
@@ -276,7 +276,6 @@
 </template>
 
 <script setup>
-import {defineProps} from 'vue';
 const props = defineProps({
   isProfile: {
     type: Boolean,
@@ -759,8 +758,9 @@ let searchDebounceTimer = null;
 function handleSearchInput() {
   if (route.name !== 'manage-mail') return;
   clearTimeout(searchDebounceTimer);
+  const currentView = emailStore.emailScroll
   searchDebounceTimer = setTimeout(() => {
-    triggerAllEmailSearch();
+    if (route.name === 'manage-mail' && emailStore.emailScroll === currentView) triggerAllEmailSearch();
   }, 400);
 }
 
@@ -1055,6 +1055,7 @@ function onSearchBlur() {
 }
 
 function clearSearch() {
+  clearTimeout(searchDebounceTimer);
   emailStore.searchKeyword = '';
   clearHighlightOnPage();
   if (['email', 'user-all-email', 'star', 'snoozed', 'spam', 'trash', 'draft', 'send', 'all-email', 'manage-mail'].includes(route.name)) {
@@ -1081,6 +1082,7 @@ const localizedRoleName = computed(() => {
 })
 
 function handleSearch() {
+  clearTimeout(searchDebounceTimer);
   if (route.name === 'manage-audit') {
     window.dispatchEvent(new CustomEvent('manage-audit-search', { detail: emailStore.searchKeyword }));
     return;

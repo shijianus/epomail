@@ -49,7 +49,8 @@ test('A1 inventory separates billable references from physical generations and n
 		const byStatus = Object.fromEntries(rows.map(row => [row.status, row]));
 		assert.deepEqual({ ...byStatus.legacy }, { kind: 'reference', format: 'legacy', backend: 'unresolved', ownership: 'matched',
 			status: 'legacy', items: 2, known_plain_bytes: 2097154, unknown_sizes: 0, over_local_limit: 2,
-			stored_bytes: null, shared_items: 2, key_versions: 0 });
+			stored_bytes: null, shared_items: 2, key_versions: 0, ambiguous_groups: 0 });
+		assert.ok(rows.every(row => row.ambiguous_groups === 0));
 		assert.equal(byStatus.mapped.known_plain_bytes, 84);
 		assert.equal(byStatus.mapped.shared_items, 2);
 		assert.equal(byStatus.active.items, 1);
@@ -58,6 +59,76 @@ test('A1 inventory separates billable references from physical generations and n
 		assert.equal(byStatus.superseded.backend, 'KV');
 		assert.equal(byStatus.staged.ownership, 'unreferenced');
 		assert.equal(byStatus.pending_cleanup.backend, 'USER_S3');
+	});
+});
+
+test('A1 inventory distinguishes owner-key ambiguity from two messages sharing one active generation', () => {
+	for (const sameKey of [false, true]) {
+		isolated((db, marker, inventory) => {
+			const add = db.prepare("INSERT INTO attachments VALUES(?,1,2,?,'aead_v1',?,42)");
+			add.run(marker, 3, marker);
+			add.run(sameKey ? marker : `${marker}-other`, 4, marker);
+			db.prepare("INSERT INTO attachment_object VALUES(?,1,2,'aead_v1','R2',42,58,'active',?)").run(marker, marker);
+			const rows = inventory();
+			assert.equal(rows.length, 2);
+			const reference = rows.find(row => row.kind === 'reference');
+			const generation = rows.find(row => row.kind === 'generation');
+			assert.equal(reference.status, sameKey ? 'review' : 'mapped');
+			assert.equal(reference.ambiguous_groups, sameKey ? 1 : 0);
+			assert.equal(reference.items, 2);
+			assert.equal(reference.known_plain_bytes, 84);
+			assert.equal(reference.shared_items, 2);
+			assert.equal(generation.status, 'active');
+			assert.equal(generation.ambiguous_groups, 0);
+			assert.equal(generation.items, 1);
+			assert.equal(generation.shared_items, 1);
+			assert.equal(generation.stored_bytes, 58);
+		});
+	}
+});
+
+test('A1 inventory counts each ambiguous owner-key once across accounts, backends and mixed formats', () => {
+	isolated((db, marker, inventory) => {
+		db.exec(`INSERT INTO account VALUES (5,1,0,0), (7,6,0,0);
+			INSERT INTO email VALUES (8,1,5), (9,6,7), (10,6,7)`);
+		const add = db.prepare("INSERT INTO attachments VALUES(?,?,?,?,'aead_v1',?,42)");
+		const object = db.prepare("INSERT INTO attachment_object VALUES(?,?,?,'aead_v1',?,42,58,'active',?)");
+		db.prepare("INSERT INTO attachments VALUES(?,6,7,9,'legacy',NULL,42)").run(marker);
+		for (const [owner, account, email, backend] of [
+			[1, 2, 3, 'KV'], [1, 2, 4, 'KV'], [1, 5, 8, 'R2'], [6, 7, 10, 'KV']
+		]) {
+			const ref = `${marker}-${email}`;
+			add.run(marker, owner, account, email, ref);
+			object.run(ref, owner, account, backend, marker);
+		}
+		const rows = inventory();
+		const references = rows.filter(row => row.kind === 'reference');
+		const generations = rows.filter(row => row.kind === 'generation');
+		assert.ok(references.every(row => row.status === 'review' && row.ownership === 'matched'));
+		assert.ok(rows.every(row => row.shared_items === 0));
+		assert.equal(references.reduce((sum, row) => sum + row.ambiguous_groups, 0), 2);
+		assert.equal(references.reduce((sum, row) => sum + row.items, 0), 5);
+		assert.equal(references.reduce((sum, row) => sum + row.known_plain_bytes, 0), 210);
+		assert.ok(generations.every(row => row.ambiguous_groups === 0));
+		assert.equal(generations.reduce((sum, row) => sum + row.stored_bytes, 0), 232);
+	});
+});
+
+test('A1 inventory keeps identical protected keys for different owners independent without extra summary rows', () => {
+	isolated((db, marker, inventory) => {
+		db.exec('INSERT INTO account VALUES (7,6,0,0); INSERT INTO email VALUES (8,6,7)');
+		db.prepare("INSERT INTO attachments VALUES(?,1,2,4,'legacy',NULL,42)").run(`${marker}-legacy`);
+		for (const [owner, account, email] of [[1, 2, 3], [6, 7, 8]]) {
+			const ref = `${marker}-${owner}`;
+			db.prepare("INSERT INTO attachments VALUES(?,?,?,?,'aead_v1',?,42)").run(marker, owner, account, email, ref);
+			db.prepare("INSERT INTO attachment_object VALUES(?,?,?,'aead_v1','KV',42,58,'active',?)").run(ref, owner, account, marker);
+		}
+		const rows = inventory();
+		assert.equal(rows.length, 3);
+		assert.ok(rows.every(row => row.ambiguous_groups === 0 && row.shared_items === 0));
+		assert.equal(rows.find(row => row.status === 'legacy').items, 1);
+		assert.equal(rows.find(row => row.status === 'mapped').items, 2);
+		assert.equal(rows.find(row => row.status === 'active').stored_bytes, 116);
 	});
 });
 

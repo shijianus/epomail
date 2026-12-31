@@ -7,6 +7,7 @@ import BizError from '../error/biz-error.js';
 
 export const MAIL_LIFECYCLE_LIMITS = Object.freeze({
 	requestIds: 500,
+	adminTargets: 5000,
 	readChunk: 10,
 	deleteBatch: 10,
 	cronPerPhase: 50
@@ -148,6 +149,7 @@ async function changeOwned(c, params, userId, kind) {
 			WHERE e.user_id = ? AND e.email_id IN (${placeholders(chunk)}) AND ${MUTABLE}`)
 			.bind(uid, ...chunk).all();
 		for (const row of rows.results || []) {
+			if (kind === 'restore' && trueFlag(params.fromTrash) && row.is_del !== 1) continue;
 			const result = await changeSnapshot(c, row, kind, mode, keys);
 			if (result) changed.push(result);
 		}
@@ -166,9 +168,8 @@ function isSnapshotConflict(error) {
 
 async function deleteSnapshotBatch(c, rows, extra) {
 	const db = getMailDb(c);
-	const expected = rows.map(row => snapshot(row));
-	// Ten snapshots use 90 binds, plus count + the guard token (and one
-	// retention bind for cron). No statement can exceed D1's 100-bind ceiling.
+	const expected = rows.map(row => snapshot(row, extra.columns));
+	// Reserve two binds for the count and guard token, plus any extra filter.
 	const guard = mailTransactionGuard(c, `(SELECT COUNT(*) FROM email e WHERE
 		(${expected.map(item => `(${item.sql})`).join(' OR ')}) AND ${MUTABLE} AND ${extra.sql}) = ?`,
 	[...expected.flatMap(item => item.params), ...extra.params, rows.length]);
@@ -196,8 +197,10 @@ async function deleteSnapshotBatch(c, rows, extra) {
 async function deleteSnapshots(c, rows, extra = { sql: '1', params: [] }) {
 	const deleted = [];
 	let conflicted = 0;
-	for (let i = 0; i < rows.length; i += MAIL_LIFECYCLE_LIMITS.deleteBatch) {
-		const chunk = rows.slice(i, i + MAIL_LIFECYCLE_LIMITS.deleteBatch);
+	const columns = extra.columns || STATE_COLUMNS;
+	const batchSize = Math.min(MAIL_LIFECYCLE_LIMITS.deleteBatch, Math.floor((98 - extra.params.length) / columns.length));
+	for (let i = 0; i < rows.length; i += batchSize) {
+		const chunk = rows.slice(i, i + batchSize);
 		try {
 			deleted.push(...await deleteSnapshotBatch(c, chunk, extra));
 		} catch (error) {
@@ -224,7 +227,9 @@ async function deleteSnapshots(c, rows, extra = { sql: '1', params: [] }) {
  * camelCase metadata rows; repeat/no-longer-owned/in-flight rows are omitted.
  */
 export async function moveToTrash(c, params, userId) {
-	if (trueFlag(params?.physical)) return cascadeDeleteEmails(c, userId, params?.emailIds);
+	if (trueFlag(params?.physical)) {
+		return cascadeDeleteEmails(c, userId, params.emailIds, trueFlag(params.fromTrash), trueFlag(params.fromSpam));
+	}
 	return changeOwned(c, params, userId, 'trash');
 }
 
@@ -246,14 +251,18 @@ export async function setMailSpam(c, params, userId) {
  * Never remove outbound tasks, inbound claims or local-delivery receipts: they
  * remember delivery/idempotency even after the associated email is gone.
  */
-export async function cascadeDeleteEmails(c, userId, emailIdList) {
+export async function cascadeDeleteEmails(c, userId, emailIdList, fromTrash = false, fromSpam = false) {
 	const uid = ownerId(userId);
 	const ids = emailIds(emailIdList);
 	const deleted = [];
 	for (let i = 0; i < ids.length; i += MAIL_LIFECYCLE_LIMITS.readChunk) {
 		const chunk = ids.slice(i, i + MAIL_LIFECYCLE_LIMITS.readChunk);
+		// Legacy callers omit both flags. For folder confirmations, STATE_COLUMNS
+		// rechecks the flags and entry times again in the deletion transaction.
 		const rows = await getMailDb(c).prepare(`SELECT ${STATE_COLUMNS.map(column => `e.${column}`).join(',')}
-			FROM email e WHERE e.user_id = ? AND e.email_id IN (${placeholders(chunk)}) AND ${MUTABLE}`)
+			FROM email e WHERE e.user_id = ? AND e.email_id IN (${placeholders(chunk)})
+			${fromTrash ? 'AND e.is_del = 1' : ''}
+			${fromSpam ? 'AND e.is_spam = 1 AND e.is_del = 0' : ''} AND ${MUTABLE}`)
 			.bind(uid, ...chunk).all();
 		const result = await deleteSnapshots(c, rows.results || []);
 		deleted.push(...result.deleted);
@@ -261,28 +270,52 @@ export async function cascadeDeleteEmails(c, userId, emailIdList) {
 	return deleted;
 }
 
-/**
- * Administrator/system deletion by a fixed ID snapshot. This deliberately has
- * no owner filter because /allEmail/* is an administrator surface, but it uses
- * the same snapshot + transaction + object-outbox primitives as user deletion.
- * It never re-evaluates a dynamic filter, so a message that arrives after the
- * snapshot cannot be deleted without its attachment cleanup.
- */
-export async function cascadeDeleteSystemEmails(c, emailIdList) {
+/** Validate the entire administrator confirmation before the first write. */
+export async function deleteConfirmedMail(c, targets) {
+	if (!Array.isArray(targets) || targets.length === 0 || targets.length > MAIL_LIFECYCLE_LIMITS.adminTargets) {
+		throw new BizError('A bounded selection of confirmed messages is required', 400, 'invalid_mail_targets');
+	}
+	const owners = new Map();
+	for (const target of targets) {
+		// Zero denotes an unrouted message, not a wildcard.
+		if (!Number.isSafeInteger(target?.emailId) || target.emailId <= 0 || owners.has(target.emailId) ||
+			!Number.isSafeInteger(target.userId) || target.userId < 0 ||
+			!Number.isSafeInteger(target.accountId) || target.accountId < 0) {
+			throw new BizError('Invalid message or mailbox selection', 400, 'invalid_mail_targets');
+		}
+		owners.set(target.emailId, { userId: target.userId, accountId: target.accountId });
+	}
+	const mode = Number((await settingService.query(c))?.allMailMode);
+	if (mode !== 0 && mode !== 1) return [];
+	return cascadeDeleteSystemEmails(c, [...owners.keys()], owners, mode);
+}
+
+/** System tasks may use raw IDs. The administrator API must also match the
+ * confirmed owner and mailbox on read and again inside the deletion guard. */
+export async function cascadeDeleteSystemEmails(c, emailIdList, owners, mode) {
 	const input = Array.isArray(emailIdList) ? emailIdList : typeof emailIdList === 'string' ? emailIdList.split(',') : [emailIdList];
 	const ids = [...new Set(input.map(item => Number(item)).filter(id => Number.isSafeInteger(id) && id > 0))];
 	if (ids.length === 0) return [];
-	if (ids.length > 5000) {
+	if (ids.length > MAIL_LIFECYCLE_LIMITS.adminTargets) {
 		throw new Error('Too many emails selected for one administrative deletion');
 	}
 	const deleted = [];
 	const readChunk = 50;
+	const columns = [...STATE_COLUMNS, 'account_id'];
 	for (let i = 0; i < ids.length; i += readChunk) {
 		const chunk = ids.slice(i, i + readChunk);
-		const rows = await getMailDb(c).prepare(`SELECT ${STATE_COLUMNS.map(column => `e.${column}`).join(',')}
+		const rows = await getMailDb(c).prepare(`SELECT ${columns.map(column => `e.${column}`).join(',')}
 			FROM email e WHERE e.email_id IN (${placeholders(chunk)}) AND ${MUTABLE}`)
 			.bind(...chunk).all();
-		const result = await deleteSnapshots(c, rows.results || []);
+		const confirmed = (rows.results || []).filter(row => {
+			if (!owners) return true;
+			// The mail may have been restored since the admin preview. These
+			// three fields are also in the transactional STATE_COLUMNS guard.
+			if (mode !== 1 && !(mode === 0 && (row.is_spam === 1 || row.is_del === 1 || row.status === emailConst.status.NOONE))) return false;
+			const owner = owners.get(row.email_id);
+			return owner?.userId === row.user_id && owner.accountId === row.account_id;
+		});
+		const result = await deleteSnapshots(c, confirmed, { columns, sql: '1', params: [] });
 		deleted.push(...result.deleted);
 	}
 	return deleted;
@@ -403,4 +436,4 @@ export async function clearTrashAndSpam(c) {
 	};
 }
 
-export default { moveToTrash, restoreMail, setMailSpam, clearTrashAndSpam, clearNoOne, cascadeDeleteEmails, cascadeDeleteSystemEmails };
+export default { moveToTrash, restoreMail, setMailSpam, clearTrashAndSpam, clearNoOne, cascadeDeleteEmails, cascadeDeleteSystemEmails, deleteConfirmedMail };

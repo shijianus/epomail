@@ -453,6 +453,88 @@ describe('Production mail lifecycle on independent real D1 databases', () => {
 		});
 	});
 
+	it('applies a trash confirmation only to rows still in that mailbox and folder', async () => {
+		await withFixture(async f => {
+			const uid = f.owner.userId;
+			const trashed = await f.mail({ isDel: 1 });
+			const restored = await f.mail({ isDel: 1 });
+			const foreign = await f.mail({ isDel: 1 }, await f.seedOwner());
+			const spam = await f.mail({ isSpam: 1 });
+			const restore = { emailIds: [foreign, restored, spam], fromTrash: 1 };
+			expect((await lifecycle.restoreMail(f.c, restore, uid)).map(row => row.emailId)).toEqual([restored]);
+			expect(await lifecycle.restoreMail(f.c, restore, uid)).toEqual([]);
+			const selection = { emailIds: [trashed, restored, trashed, foreign, spam], physical: 'true', fromTrash: '1' };
+			expect((await lifecycle.moveToTrash(f.c, selection, uid)).map(row => row.emailId)).toEqual([trashed]);
+			expect(await lifecycle.moveToTrash(f.c, selection, uid)).toEqual([]);
+			expect(await read(trashed)).toBeNull();
+			expect(await read(restored)).toMatchObject({ is_del: 0 });
+			expect(await read(foreign)).toMatchObject({ is_del: 1 });
+			expect(await read(spam)).toMatchObject({ is_spam: 1 });
+		});
+	});
+
+	it('purges only live spam and rechecks a concurrent restore before committing', async () => {
+		await withFixture(async f => {
+			const uid = f.owner.userId;
+			const spam = await f.mail({ isSpam: 1 });
+			const restored = await f.mail({ isSpam: 1 });
+			const racing = await f.mail({ isSpam: 1 });
+			const trashed = await f.mail({ isSpam: 1, isDel: 1 });
+			const foreign = await f.mail({ isSpam: 1 }, await f.seedOwner());
+			const key = await f.attachment(racing);
+			const selection = { emailIds: [spam, restored, racing, trashed, foreign], physical: 'true', fromSpam: '1' };
+			await lifecycle.restoreMail(f.c, { emailIds: [restored] }, uid);
+			const c = observedContext(f.c, { beforeBatch: () => lifecycle.restoreMail(f.c, { emailIds: [racing] }, uid) });
+			expect((await lifecycle.moveToTrash(c, selection, uid)).map(row => row.emailId)).toEqual([spam]);
+			expect(await lifecycle.moveToTrash(f.c, selection, uid)).toEqual([]);
+			expect(await read(spam)).toBeNull();
+			expect(await read(restored)).toMatchObject({ is_spam: 0, is_del: 0 });
+			expect(await read(racing)).toMatchObject({ is_spam: 0, is_del: 0 });
+			expect(await count('attachments', racing)).toBe(1);
+			expect(await queue(key)).toEqual([]);
+			expect(await read(trashed)).toMatchObject({ is_spam: 1, is_del: 1 });
+			expect(await read(foreign)).toMatchObject({ is_spam: 1 });
+		});
+	});
+
+	it('rechecks the exact administrator selection and mailbox even during commit', async () => {
+		await withFixture(async f => {
+			const other = await f.seedOwner();
+			const first = await f.mail();
+			const moved = await f.mail();
+			const foreign = await f.mail({}, other);
+			const targets = [first, moved, foreign].map(emailId => ({ emailId, ...f.owner }));
+			const invalid = { errorCode: 'invalid_mail_targets' };
+			await expect(lifecycle.deleteConfirmedMail(f.c, undefined)).rejects.toMatchObject(invalid);
+			await expect(lifecycle.deleteConfirmedMail(f.c, [...targets, { emailId: first }])).rejects.toMatchObject(invalid);
+			await expect(lifecycle.deleteConfirmedMail(f.c, [targets[0], targets[0]])).rejects.toMatchObject(invalid);
+			const lateArrival = await f.mail();
+			const c = observedContext(f.c, { beforeBatch: () => db.prepare('UPDATE email SET account_id=? WHERE email_id=?')
+				.bind(other.accountId, moved).run() });
+			const rows = await lifecycle.deleteConfirmedMail(c, targets);
+			expect(rows.map(row => row.emailId)).toEqual([first]);
+			expect(await lifecycle.deleteConfirmedMail(c, targets)).toEqual([]);
+			expect(await read(first)).toBeNull();
+			expect(await read(moved)).toMatchObject({ account_id: other.accountId });
+			expect(await read(foreign)).toMatchObject({ user_id: other.userId });
+			expect(await read(lateArrival)).not.toBeNull();
+		});
+	});
+
+	it('rejects admin targets no longer visible in the active privacy mode', async () => {
+		await withFixture(async f => {
+			const hidden = await f.mail({ status: emailConst.status.RECEIVE });
+			const flagged = await f.mail({ status: emailConst.status.RECEIVE, isSpam: 1 });
+			const targets = [hidden, flagged].map(emailId => ({ emailId, ...f.owner }));
+			f.c.get('setting').allMailMode = 2;
+			expect(await lifecycle.deleteConfirmedMail(f.c, targets)).toEqual([]);
+			f.c.get('setting').allMailMode = 0;
+			expect((await lifecycle.deleteConfirmedMail(f.c, targets)).map(row => row.emailId)).toEqual([flagged]);
+			expect(await read(hidden)).not.toBeNull();
+			expect(await read(flagged)).toBeNull();
+		});
+	});
+
 	it('administrator deletion uses a fixed ID snapshot and cleans attachments', async () => {
 		await withFixture(async f => {
 			const target = await f.mail({ subject: 'admin-delete-target' });

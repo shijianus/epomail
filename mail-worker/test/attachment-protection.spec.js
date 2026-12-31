@@ -112,6 +112,30 @@ describe('A1 attachment schema', () => {
 		expect(await db.prepare('SELECT key,storage_format,object_ref FROM attachments').first())
 			.toEqual({ key, storage_format: 'legacy', object_ref: null });
 		expect(await db.prepare('SELECT COUNT(*) AS n FROM attachment_object').first()).toEqual({ n: 0 });
+		for (const [format, ref] of [['legacy', uuid()], ['aead_v1', null], ['aead_v1', ''], ['aead_v1', 'x'.repeat(129)]]) {
+			await expect(db.prepare('UPDATE attachments SET storage_format=?, object_ref=?').bind(format, ref).run())
+				.rejects.toThrow(/Invalid attachment reference/);
+			await expect(db.prepare('INSERT INTO attachments(user_id,email_id,account_id,key,storage_format,object_ref) VALUES(0,?,?,?,?,?)')
+				.bind(randomId(), randomId(), key, format, ref).run()).rejects.toThrow(/Invalid attachment reference/);
+		}
+		expect((await db.prepare('SELECT key,storage_format,object_ref FROM attachments').all()).results)
+			.toEqual([{ key, storage_format: 'legacy', object_ref: null }]);
+	}));
+
+	it('stops on an inconsistent partial upgrade and preserves the original reference for review', () => isolated(async (db, users) => {
+		const c = { env: { MAIL_DB: db, USER_DB: users } };
+		const ref = uuid();
+		await db.prepare(oldTable).run();
+		await db.prepare('ALTER TABLE attachments ADD COLUMN object_ref TEXT').run();
+		await db.prepare('INSERT INTO attachments(user_id,email_id,account_id,key,object_ref) VALUES(?,?,?,?,?)')
+			.bind(randomId(), randomId(), randomId(), `attachments/${uuid()}`, ref).run();
+		for (let pass = 0; pass < 2; pass++) {
+			await expect(dbInit.v3_33DB(c)).rejects.toThrow('Attachment reference review required');
+			expect(await db.prepare('SELECT object_ref FROM attachments').first('object_ref')).toBe(ref);
+		}
+		await db.prepare("UPDATE attachments SET storage_format='aead_v1'").run();
+		await dbInit.v3_33DB(c);
+		await checkSchema(db);
 	}));
 });
 

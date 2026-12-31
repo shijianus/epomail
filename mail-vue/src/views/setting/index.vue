@@ -1161,6 +1161,7 @@ const consumeOauthBindReturn = async () => {
       await completeOauthIdentityBind(claim)
       signInAfterSecurityChange()
       ElMessage({ message: t('linkedAccountBindSuccess'), type: 'success', plain: true })
+      return
     } catch (err) {
       // The interceptor shows the reason (already used, expired, conflict).
     }

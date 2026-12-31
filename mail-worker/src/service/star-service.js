@@ -2,7 +2,7 @@ import { mailOrm as orm } from '../entity/orm';
 import { star } from '../entity/star';
 import emailService, { isOfficialEmailRow } from './email-service';
 import BizError from '../error/biz-error';
-import { and, desc, eq, lt, sql, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, lt, sql, inArray } from 'drizzle-orm';
 import email from '../entity/email';
 import { isDel } from '../const/entity-const';
 import attService from "./att-service";
@@ -42,6 +42,9 @@ const starService = {
 
 	async list(c, params, userId) {
 		let { emailId, size, keyword } = params;
+		if (keyword?.trim()) {
+			return emailService.list(c, { folder: 'star', emailId, size, keyword, countTotal: params.countTotal }, userId);
+		}
 		emailId = Number(emailId);
 		size = Number(size);
 		// SQLite treats LIMIT -1 as no limit. Clamp like every other list path.
@@ -58,18 +61,6 @@ const starService = {
 			eq(email.isDel, isDel.NORMAL),
 			lt(star.emailId, emailId)
 		];
-
-		if (keyword) {
-			conditions.push(
-				or(
-					sql`${email.subject} COLLATE NOCASE LIKE ${'%'+ keyword + '%'}`,
-					sql`${email.name} COLLATE NOCASE LIKE ${'%'+ keyword + '%'}`,
-					sql`${email.sendEmail} COLLATE NOCASE LIKE ${'%'+ keyword + '%'}`,
-					sql`${email.toEmail} COLLATE NOCASE LIKE ${'%'+ keyword + '%'}`,
-					sql`${email.text} COLLATE NOCASE LIKE ${'%'+ keyword + '%'}`
-				)
-			);
-		}
 
 		let list = await orm(c).select({
 			isStar: sql`1`.as('isStar'),

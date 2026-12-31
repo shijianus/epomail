@@ -30,7 +30,8 @@
                 v-if="params.timeSort === 0" width="28" height="28" style="margin-left: auto;"/>
           <Icon class="icon" @click="changeTimeSort" icon="material-symbols-light:timer-arrow-up-outline" v-else
                 width="28" height="28" style="margin-left: auto;"/>
-          <Icon class="icon clear" icon="fluent:broom-sparkle-16-regular" width="22" height="22" @click="openBathDelete"/>
+          <Icon v-perm="'all-email:delete'" class="icon clear" data-testid="mail-admin-clear" :aria-label="t('clearEmail')"
+                icon="fluent:broom-sparkle-16-regular" width="22" height="22" @click="openBathDelete"/>
         </template>
       </emailScroll>
     </template>
@@ -55,7 +56,7 @@
             <el-option key="left" :label="t('leading')" value="left"/>
             <el-option key="include" :label="t('include')" value="include"/>
           </el-select>
-          <el-button :loading="clearLoading" type="primary" @click="batchDelete">{{ t('clear') }}</el-button>
+          <el-button data-testid="mail-admin-preview" :loading="clearLoading" type="primary" @click="batchDelete">{{ t('mailPreviewTargets') }}</el-button>
         </div>
       </div>
     </el-dialog>
@@ -97,7 +98,8 @@
 
         <el-scrollbar class="detail-body-scrollbar">
           <div class="email-body-content">
-            <ShadowHtml class="shadow-html" :official="currentEmail.isOfficial === 1" :html="formatImage(currentEmail.content)" :message-key="currentEmail.emailId || currentEmail.hash" :trusted-image-urls="trustedImageUrls" v-if="currentEmail.content" />
+            <el-button v-if="failedImages(currentEmail.content)" link type="primary" @click="refreshAttachments()">{{ $t('attachments') }} · {{ $t('mailListLoadRetry') }}</el-button>
+            <ShadowHtml v-attachment-images class="shadow-html" :official="currentEmail.isOfficial === 1" :html="formatImage(currentEmail.content)" :message-key="currentEmail.emailId || currentEmail.hash" :trusted-image-urls="trustedImageUrls" v-if="currentEmail.content" />
             <pre v-else class="email-text">{{ currentEmail.text || $t('noContent') }}</pre>
           </div>
         </el-scrollbar>
@@ -113,9 +115,14 @@
               </div>
               <div class="att-name" :title="att.filename">{{ att.filename }}</div>
               <div class="att-size">{{ formatBytes(att.size) }}</div>
-              <a :href="attachmentUrl(att)" download class="att-download" target="_blank">
-                <Icon icon="system-uicons:push-down" width="20" height="20"/>
+              <a v-if="downloadUrl(att)" :href="downloadUrl(att)" :download="publicDomain ? '' : att.filename" class="att-download" :target="publicDomain ? '_blank' : null" @click="downloadAttachment(att, $event)">
+                <Icon v-if="publicDomain" icon="system-uicons:push-down" width="20" height="20"/>
+                <span v-else>{{ $t('saveToLocalDeviceHint') }}</span>
               </a>
+              <el-button v-else link class="att-download" :loading="attachmentState(att) === 'loading'" :aria-label="$t('saveToLocalDeviceHint') + ' ' + att.filename" @click="downloadAttachment(att)">
+                <span v-if="attachmentState(att) === 'failed'">{{ $t('mailListLoadRetry') }}</span>
+                <Icon v-else icon="system-uicons:push-down" width="20" height="20"/>
+              </el-button>
             </div>
           </div>
         </div>
@@ -129,24 +136,24 @@ import ShadowHtml from "@/components/shadow-html/index.vue";
 import { useEmailPolling } from '@/utils/use-email-polling.js';
 import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
-import {computed, defineOptions, reactive, ref, watch, onMounted} from "vue";
+import {computed, reactive, ref, watch} from "vue";
 import {useEmailStore} from "@/store/email.js";
 import {
   allEmailList,
   allEmailDelete,
-  allEmailBatchDelete,
+  allEmailBatchPreview,
   allEmailLatest
 } from "@/request/all-email.js";
 import {Icon} from "@iconify/vue";
 import router from "@/router/index.js";
 import {useI18n} from 'vue-i18n';
 import {toUtc, formatDetailDate} from "@/utils/day.js";
-import {sleep} from "@/utils/time-utils.js";
+import { pollMailbox } from '@/utils/mail-poll-batch.js';
 import {useSettingStore} from "@/store/setting.js";
 import { useRoute } from 'vue-router';
 import {getIconByName} from "@/utils/icon-utils.js";
 import {formatBytes} from "@/utils/file-utils.js";
-import {useAttachmentUrls} from "@/utils/attachment-urls.js";
+import {useMailboxAttachments} from "@/utils/attachment-urls.js";
 defineOptions({
   name: 'manage-mail'
 })
@@ -164,10 +171,19 @@ const clearLoading = ref(false)
 
 const showDetailDrawer = ref(false)
 const currentEmail = ref(null)
-const { formatImage, attachmentUrl, trustedImageUrls } = useAttachmentUrls(() => currentEmail.value ? [currentEmail.value] : [])
+const {
+  formatImage, downloadUrl, trustedImageUrls, publicDomain, attachmentState,
+  downloadAttachment, failedImages, refreshAttachments, vAttachmentImages
+} = useMailboxAttachments(() => showDetailDrawer.value && currentEmail.value ? [currentEmail.value] : [], () => {
+  showDetailDrawer.value = false
+  currentEmail.value = null
+})
 
-onMounted(() => {
-  emailStore.emailScroll = sysEmailScroll.value;
+watch(() => emailStore.mailChange, change => {
+  if (change?.ids.includes(currentEmail.value?.emailId)) {
+    showDetailDrawer.value = false
+    currentEmail.value = null
+  }
 })
 
 const formatRecipient = (recipient) => {
@@ -252,40 +268,29 @@ function openBathDelete() {
   showBathDelete.value = true
 }
 
-function batchDelete() {
-
-  if (clearTime.value) {
-    clearParams.startTime = toUtc(clearTime.value[0]).format("YYYY-MM-DD HH:mm:ss")
-    clearParams.endTime = toUtc(clearTime.value[1]).add(1, 'day').format("YYYY-MM-DD HH:mm:ss")
+async function batchDelete() {
+  if (clearLoading.value) return
+  const filters = { ...clearParams, startTime: '', endTime: '' }
+  if (clearTime.value?.length === 2) {
+    filters.startTime = toUtc(clearTime.value[0]).format('YYYY-MM-DD HH:mm:ss')
+    filters.endTime = toUtc(clearTime.value[1]).add(1, 'day').format('YYYY-MM-DD HH:mm:ss')
   }
-
-  if (!clearParams.sendEmail && !clearParams.sendName && !clearParams.subject && !clearParams.toEmail && !clearTime.value) {
-    showBathDelete.value = false
+  if (![filters.sendEmail, filters.sendName, filters.subject, filters.toEmail, filters.startTime].some(value => value.trim())) {
+    ElMessage.warning(t('enterFilterConditions'))
     return
   }
 
-  ElMessageBox.confirm(
-      t('delAllConfirm'),
-      {
-        confirmButtonText: t('confirm'),
-        cancelButtonText: t('cancel'),
-        type: 'warning',
-      }
-  ).then(() => {
-    clearLoading.value = true
-
-    allEmailBatchDelete(clearParams).then(() => {
-      ElMessage({
-        message: t('clearSuccess'),
-        type: "success",
-        plain: true
-      })
-      resetClearParams()
-      sysEmailScroll.value.refreshList();
-    }).finally(() => {
-      clearLoading.value = false
+  const form = JSON.stringify([clearParams, clearTime.value])
+  clearLoading.value = true
+  try {
+    const changed = await emailStore.runMailAction({
+      kind: 'adminFilter', scope: 'selection', getMessages: () => allEmailBatchPreview(filters),
+      current: () => showBathDelete.value && form === JSON.stringify([clearParams, clearTime.value])
     })
-  })
+    if (changed?.length) showBathDelete.value = false
+  } finally {
+    clearLoading.value = false
+  }
 }
 
 function rightSearch(type, value) {
@@ -294,6 +299,7 @@ function rightSearch(type, value) {
   const prefix = type === 'user' ? '$user ' : type === 'account' ? '$to ' : '$sender ';
   query = `${query} ${prefix}${value}`.trim();
   emailStore.searchKeyword = query;
+  sysEmailScroll.value?.refreshList();
 }
 
 function parseQuery(query) {
@@ -419,22 +425,18 @@ function getEmailList(emailId, size) {
 useEmailPolling({
   routeName: 'manage-mail',
   tick: async () => {
-    const latestId = sysEmailScroll.value.latestEmail?.emailId
-    if (!latestId && latestId !== 0) return
-    if (params.type !== 'receive') return
-
-    const curTimeSort = params.timeSort
-    const list = await allEmailLatest(latestId)
-
-    if (list.length === 0) return
-    if (params.type !== 'receive') return
-    // 确保回来之后条件没变
-    if (params.timeSort !== curTimeSort) return
-
-    for (let email of list) {
-      sysEmailScroll.value.addItem(email)
-      await sleep(50)
-    }
+    const view = sysEmailScroll.value
+    const sort = params.timeSort
+    const query = emailStore.searchKeyword
+    if (!view) return
+    const filters = parseQuery(query)
+    await pollMailbox({
+      view,
+      current: () => route.name === 'manage-mail' && sysEmailScroll.value === view && params.type === filters.type &&
+        params.timeSort === sort && emailStore.searchKeyword === query,
+      filtered: !!query.trim(),
+      fetchBatch: cursor => allEmailLatest(cursor, filters)
+    })
   }
 })
 

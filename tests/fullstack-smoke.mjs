@@ -155,6 +155,9 @@ await withLocalStack(async ({ base, jwtSecret }) => {
 	};
 
 	const roles = ok(await request('/api/role/list', auth), 'administrator can list roles');
+	check('repeated cold start seeds exactly the six standard roles', () => {
+		assert.deepEqual(roles.map(role => role.roleCode).sort(), ['master', 'moderator', 'user_base', 'user_lv0', 'user_lv1', 'visitor']);
+	});
 	const ordinary = roles.find(role => role.roleCode === 'user_base');
 	assert.ok(ordinary?.roleId);
 	const policy = {
@@ -203,11 +206,13 @@ await withLocalStack(async ({ base, jwtSecret }) => {
 	const ordinaryAuth = { token: secondLogin.token };
 	const subject = `Smoke ${randomUUID()}`;
 	const attachment = Buffer.from([0, 1, 128, 255]);
+	const inline = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
+	const example = '<pre><code>url(attachments/example.png)</code></pre>';
 	const mail = {
 		accountId: accountRows[0].accountId,
 		receiveEmail: [recipient],
 		subject,
-		content: '<p>isolated delivery</p>',
+		content: `<p>isolated delivery</p>${example}<img src="data:image/gif;base64,${inline.toString('base64')}">`,
 		text: 'isolated delivery',
 		sendType: 0,
 		attachments: [{ filename: 'isolated.bin', type: 'application/octet-stream',
@@ -277,14 +282,39 @@ await withLocalStack(async ({ base, jwtSecret }) => {
 		assert.deepEqual(otherAttachments, []);
 	});
 
+	const imageKey = detail.json.data.content.match(/src="\{\{domain\}\}(attachments\/[^"]+)"/)?.[1];
+	assert.ok(imageKey, 'recipient inline image must be rewritten from CID to an owned object');
+	const inlineAuth = ok(await request('/api/oss-url/batch', ordinaryAuth, 'POST', { keys: [imageKey] }), 'recipient inline image');
+	assert.ok(inlineAuth.urls[imageKey]?.startsWith('/oss/'));
+	const image = await fetch(base + inlineAuth.urls[imageKey], { redirect: 'error', signal: AbortSignal.timeout(10000) });
+	const imageBytes = Buffer.from(await image.arrayBuffer());
+	check('inline CID round trip preserves bytes and leaves attachment-like code in the body untouched', () => {
+		assert.equal(image.status, 200);
+		assert.deepEqual(imageBytes, inline);
+		assert.ok(detail.json.data.content.includes(example));
+		assert.doesNotMatch(detail.json.data.content, /src="(?:data:|cid:)/);
+	});
+
 	ok(await request('/api/star/add', ordinaryAuth, 'POST', { emailId: mailId }), 'star mail');
 	ok(await request('/api/email/read', ordinaryAuth, 'PUT', { emailIds: [mailId], unread: 0 }), 'mark read');
-	ok(await request(`/api/email/delete?emailIds=${mailId}`, ordinaryAuth, 'DELETE'), 'move to trash');
+	const moved = ok(await request(`/api/email/delete?emailIds=${mailId}`, ordinaryAuth, 'DELETE'), 'move to trash');
+	const repeatMove = ok(await request(`/api/email/delete?emailIds=${mailId}`, ordinaryAuth, 'DELETE'), 'repeat move');
+	check('only the first move reports an affected ID', () => {
+		assert.deepEqual(moved, { affectedIds: [mailId], affectedCount: 1 });
+		assert.deepEqual(repeatMove, { affectedIds: [], affectedCount: 0 });
+	});
 	const trash = ok(await request('/api/email/list?size=100&folder=trash&type=0', ordinaryAuth), 'trash').list;
 	check('ordinary user can star, mark read and move delivered mail to trash', () => {
 		assert.ok(trash.some(row => row.emailId === mailId && Number(row.unread) === 0));
 	});
-	ok(await request('/api/email/restore', ordinaryAuth, 'PUT', { emailIds: [mailId] }), 'restore mail');
+	const restore = ok(await request('/api/email/restore', ordinaryAuth, 'PUT', { emailIds: [mailId], fromTrash: 1 }), 'restore mail');
+	const stalePurge = ok(await request(`/api/email/delete?emailIds=${mailId}&physical=true&fromTrash=1`, ordinaryAuth, 'DELETE'), 'stale trash confirmation');
+	const restoredDetail = ok(await request(detailPath, ordinaryAuth), 'detail after restore');
+	check('a restored email cannot be removed by a stale trash confirmation', () => {
+		assert.deepEqual(restore, { affectedIds: [mailId], affectedCount: 1 });
+		assert.deepEqual(stalePurge, { affectedIds: [], affectedCount: 0 });
+		assert.equal(restoredDetail.content, detail.json.data.content);
+	});
 	const restored = ok(await inbox(), 'inbox after restore').list;
 	check('restored message returns to the original mailbox', () => {
 		assert.ok(restored.some(row => row.emailId === mailId));

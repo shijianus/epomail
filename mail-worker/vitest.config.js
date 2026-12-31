@@ -65,6 +65,8 @@ export default defineWorkersConfig({
 				// scope. It also avoids the Windows loopback module-fallback
 				// failures seen when ~17 runtimes start at once.
 				singleWorker: true,
+				// Reuse beforeAll fixtures only through the pool's per-test storage snapshots.
+				isolatedStorage: true,
 				// The isolated config dir ensures Wrangler cannot see project secrets.
 				wrangler: { configPath: tempConfigPath },
 					miniflare: {

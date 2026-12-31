@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,19 +15,25 @@ function write(file, value) {
 function git(cwd, ...args) {
   return execFileSync('git', ['-c', 'user.email=fixture@localhost', '-c', 'user.name=Fixture', '-c', 'commit.gpgSign=false', ...args], { cwd, encoding: 'utf8' }).trim();
 }
-function fixture(t) {
+function withFixture(check) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'epomail-freeze-test-'));
-  t.after(() => rmSync(tmp, { recursive: true, force: true }));
-  const repo = path.join(tmp, 'source');
-  write(path.join(repo, '.gitignore'), 'mail-worker/dist/\n');
-  write(path.join(repo, 'mail-worker/wrangler.toml'), 'main = "src/index.js"\n');
-  write(path.join(repo, 'mail-worker/src/index.js'), 'export default {};\n');
-  write(path.join(repo, 'mail-vue/public/_headers'), '/assets/*\n');
-  write(path.join(repo, 'temp_login_ui/public/logo.svg'), '<svg/>');
-  git(repo, 'init', '-q');
-  git(repo, 'add', '.');
-  git(repo, 'commit', '-qm', 'fixture');
-  return { tmp, repo, sha: git(repo, 'rev-parse', 'HEAD') };
+  try {
+    const repo = path.join(tmp, 'source');
+    // Keep the cloned public asset byte-identical even with core.autocrlf=true.
+    write(path.join(repo, '.gitattributes'), '* text eol=lf\n');
+    write(path.join(repo, '.gitignore'), 'mail-worker/dist/\nmail-worker/generated\n');
+    write(path.join(repo, 'mail-worker/wrangler.toml'), 'main = "src/index.js"\n');
+    write(path.join(repo, 'mail-worker/src/index.js'), 'export default {};\n');
+    write(path.join(repo, 'mail-vue/public/_headers'), '/assets/*\n');
+    write(path.join(repo, 'temp_login_ui/public/logo.svg'), '<svg/>');
+    git(repo, 'init', '-q');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-qm', 'fixture');
+    check({ tmp, repo, sha: git(repo, 'rev-parse', 'HEAD') });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
+    assert.equal(existsSync(tmp), false);
+  }
 }
 function build(repo, raw) {
   const dist = path.join(repo, 'mail-worker/dist');
@@ -48,9 +54,14 @@ function pack(repo, worker, dest, sha) {
   return spawnSync(process.execPath, [script, worker, dest, sha], { cwd: repo, encoding: 'utf8' });
 }
 
-test('real packer produces identical bytes across checkouts, file modes, clock and output paths', t => {
-  const { tmp, repo, sha } = fixture(t);
-  const second = path.join(tmp, 'other', 'long-checkout-name');
+function assertRejected(result, reason) {
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, reason);
+}
+
+test('real packer produces identical bytes across checkouts, file modes, clock and output paths', () => withFixture(({ tmp, repo, sha }) => {
+  const second = path.join(realpathSync.native(tmp), 'other', 'long checkout name');
   git(repo, 'clone', '-q', repo, second);
   const hashes = [repo, second].map((checkout, i) => {
     const raw = path.join(tmp, 'worker-output-' + i), dest = path.join(tmp, 'result-' + i);
@@ -59,33 +70,64 @@ test('real packer produces identical bytes across checkouts, file modes, clock a
     chmodSync(index, i ? 0o755 : 0o644);
     utimesSync(index, 100 + i, 100 + i);
     const run = pack(checkout, raw, dest, sha);
+    assert.ifError(run.error);
     assert.equal(run.status, 0, run.stderr);
     const archive = path.join(dest, 'epomail-candidate.tar.gz');
+    const tar = (flags, ...files) => execFileSync('tar', [flags, path.basename(archive), ...files], { cwd: dest, encoding: 'utf8' });
     const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
     assert.equal(readFileSync(archive + '.sha256', 'utf8'), digest + '  epomail-candidate.tar.gz\n');
-    assert.equal(execFileSync('tar', ['-xOzf', archive, './SOURCE_SHA'], { encoding: 'utf8' }).trim(), sha);
-    const map = JSON.parse(execFileSync('tar', ['-xOzf', archive, './bundle/index.js.map']));
+    assert.equal(tar('-xOzf', './SOURCE_SHA').trim(), sha);
+    const map = JSON.parse(tar('-xOzf', './bundle/index.js.map'));
     assert.deepEqual(map.sources, ['mail-worker/src/index.js']);
     assert.equal(map.sourceRoot, '');
-    assert.doesNotMatch(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }), /README\.md|\.vite/);
-    assert.notEqual(pack(checkout, raw, dest, sha).status, 0);
+    assert.doesNotMatch(tar('-tzf'), /README\.md|\.vite/);
+    assertRejected(pack(checkout, raw, dest, sha), /Choose a new candidate output directory/);
     return digest;
   });
   assert.equal(hashes[0], hashes[1]);
-});
+}));
 
-test('candidate rejects extra assets, unexpected Worker outputs, symlinks and an incorrect SHA before publishing', t => {
-  const { tmp, repo, sha } = fixture(t);
+test('candidate rejects extra assets, unexpected Worker outputs, symlinks and an incorrect SHA before publishing', () => withFixture(({ tmp, repo, sha }) => {
   const raw = path.join(tmp, 'raw'), dest = path.join(tmp, 'candidate'), dist = path.join(repo, 'mail-worker/dist');
   build(repo, raw);
-  for (const [file, link] of [[path.join(dist, '.env'), false], [path.join(dist, 'assets', 'unexpected-abcdefgh.js'), false],
-    [path.join(raw, 'extra.key'), false], [path.join(dist, 'assets', 'extra.css'), true]]) {
-    if (link) symlinkSync(path.join(raw, 'index.js'), file);
-    else write(file, 'fixture');
-    assert.notEqual(pack(repo, raw, dest, sha).status, 0);
+  function rejects(reason, expectedSha = sha) {
+    assertRejected(pack(repo, raw, dest, expectedSha), reason);
     assert.equal(existsSync(dest), false);
+  }
+  for (const file of [path.join(dist, '.env'), path.join(dist, 'assets', 'unexpected-abcdefgh.js'), path.join(raw, 'extra.key')]) {
+    write(file, 'fixture');
+    rejects(path.dirname(file) === raw ? /Unexpected Wrangler outputs/ : /Static output does not match/);
     rmSync(file);
   }
-  assert.notEqual(pack(repo, raw, dest, '0'.repeat(40)).status, 0);
-  assert.equal(existsSync(dest), false);
-});
+
+  const link = path.join(dist, 'assets', 'extra.css');
+  let target = path.join(raw, 'index.js');
+  try {
+    symlinkSync(target, link, 'file');
+  } catch (error) {
+    // Without Windows symlink privileges, exercise the same rejection with a real junction.
+    if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
+    target = raw;
+    symlinkSync(target, link, 'junction');
+  }
+  assert.ok(lstatSync(link).isSymbolicLink());
+  assert.equal(realpathSync.native(link), realpathSync.native(target));
+  rejects(/Unexpected link or special file/);
+  rmSync(link);
+
+  rejects(/exact clean Git checkout/, '0'.repeat(40));
+  const map = path.join(raw, 'index.js.map');
+  write(map, JSON.stringify({ sources: ['index.js'] }));
+  rejects(/outside the candidate checkout/);
+  const dirLink = process.platform === 'win32' ? 'junction' : 'dir';
+  const outside = path.join(tmp, 'linked-checkout');
+  symlinkSync(repo, outside, dirLink);
+  write(map, JSON.stringify({ sources: [path.relative(raw, path.join(outside, 'mail-worker/src/index.js'))] }));
+  rejects(/outside the candidate checkout/);
+  const generated = path.join(repo, 'mail-worker/generated');
+  symlinkSync(raw, generated, dirLink);
+  write(map, JSON.stringify({ sources: [path.relative(raw, path.join(generated, 'missing.js'))] }));
+  rejects(/outside the candidate checkout/);
+  write(path.join(repo, 'untracked'), 'fixture');
+  rejects(/exact clean Git checkout/);
+}));

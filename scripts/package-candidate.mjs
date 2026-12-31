@@ -1,7 +1,7 @@
 // Build a canonical release archive from a clean checkout and its Wrangler dry-run.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { candidateConfig } from './candidate-config.mjs';
 
@@ -10,7 +10,9 @@ if (!worker || !output || !/^[0-9a-f]{40}$/.test(expectedSha ?? '')) {
   throw new Error('Usage from repository root: node scripts/package-candidate.mjs <wrangler-outdir> <new-output-directory> <commit-sha>');
 }
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-const root = git('rev-parse', '--show-toplevel').trim();
+const root = realpathSync.native(git('rev-parse', '--show-toplevel').trim());
+// Git may expand a Windows 8.3 checkout path retained by Node and Wrangler.
+const checkout = realpathSync.native(process.cwd()) === root ? process.cwd() : root;
 const dist = path.join(root, 'mail-worker/dist');
 const dest = path.resolve(output);
 function verifyCheckout() {
@@ -32,6 +34,25 @@ function regularTree(directory) {
   walk('');
   return result;
 }
+function insideCheckout(relative) {
+  return relative && !relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative);
+}
+function sourcePath(filename) {
+  // Reject lexical escapes before consulting the filesystem, even when a link
+  // outside the checkout would lead back into it.
+  if (!insideCheckout(path.relative(root, filename)) && !insideCheckout(path.relative(checkout, filename))) {
+    throw new Error('Worker source map refers outside the candidate checkout');
+  }
+  // Wrangler may already have removed a generated source, so resolve its nearest
+  // existing ancestor rather than requiring the entire source tree to exist.
+  let base = filename;
+  while (!lstatSync(base, { throwIfNoEntry: false })) {
+    const parent = path.dirname(base);
+    if (parent === base) throw new Error('Worker source map refers outside the candidate checkout');
+    base = parent;
+  }
+  return path.join(realpathSync.native(base), path.relative(base, filename));
+}
 function canonicalMap(filename) {
   const map = JSON.parse(readFileSync(filename, 'utf8'));
   const sourceBase = path.resolve(path.dirname(path.resolve(filename)), map.sourceRoot || '');
@@ -42,8 +63,8 @@ function canonicalMap(filename) {
       return source;
     }
     if (/^[a-z][\w+.-]*:/i.test(source)) throw new Error('Unexpected source-map URL scheme');
-    const relative = path.relative(root, path.resolve(sourceBase, source));
-    if (!relative || relative.startsWith('..' + path.sep) || relative === '..' || path.isAbsolute(relative)) {
+    const relative = path.relative(root, sourcePath(path.resolve(sourceBase, source)));
+    if (!insideCheckout(relative)) {
       throw new Error('Worker source map refers outside the candidate checkout');
     }
     return relative.split(path.sep).join('/');
@@ -110,10 +131,14 @@ try {
     copyFileSync(path.join(dist, name), to);
   }
   const archive = 'epomail-candidate.tar.gz';
+  const archivePath = path.join(publish, archive);
+  // GNU tar interprets C: as a remote host. Both directories share the same
+  // temporary parent; pass only a local relative archive name to tar.
+  const localArchive = path.relative(stage, archivePath).split(path.sep).join('/');
   execFileSync('tar', ['--format=gnu', '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '--mode=a=,u+rw,go+r,a+X',
-    '--use-compress-program=gzip -n -9', '-cf', path.join(publish, archive), '-C', stage, '.'], { env: { ...process.env, LC_ALL: 'C', TAR_OPTIONS: '', GZIP: '' } });
-  const hash = createHash('sha256').update(readFileSync(path.join(publish, archive))).digest('hex');
-  writeFileSync(path.join(publish, archive + '.sha256'), hash + '  ' + archive + '\n');
+    '--use-compress-program=gzip -n -9', '-cf', localArchive, '.'], { cwd: stage, env: { ...process.env, LC_ALL: 'C', TAR_OPTIONS: '', GZIP: '' } });
+  const hash = createHash('sha256').update(readFileSync(archivePath)).digest('hex');
+  writeFileSync(archivePath + '.sha256', hash + '  ' + archive + '\n');
   verifyCheckout();
   renameSync(publish, dest);
 } finally {

@@ -139,7 +139,7 @@
 <script setup>
 import {Icon} from "@iconify/vue";
 import {useTransition} from "@vueuse/core";
-import {defineOptions, onActivated, onDeactivated, onMounted, reactive, ref, watch, computed, nextTick} from "vue";
+import {defineOptions, onActivated, onDeactivated, onMounted, onBeforeUnmount, reactive, ref, watch, computed, nextTick} from "vue";
 import echarts from "@/echarts/index.js";
 import {analysisEcharts} from "@/request/analysis.js";
 import {useUiStore} from "@/store/ui.js";
@@ -233,22 +233,30 @@ const topic = computed(() => ({
   containerBackground: uiStore.dark ? '#6C6E72' : '#E6EBF8'
 }))
 let daySendTotal = 0
-let leaveWidth = 0
 let senderPie = null
 let increaseLine = null
 let emailColumn = null
 let sendGauge = null
 let aiUsageLine = null
 let aiModelPie = null
-let first = true
+let analysisRequest
+let midnightTimer
 let boxKey = ref(0)
 let senderPieLeft = window.innerWidth < 500 ? `${window.innerWidth - 110}` : '72%'
-let analysisDark = uiStore.dark
 
-onMounted(() => {
+function loadAnalysis() {
+  analysisRequest?.abort()
+  analysisRequest = new AbortController()
+  const { signal } = analysisRequest
+  transportChecks.value = null
+  clearTimeout(midnightTimer)
+  const nextDay = new Date()
+  nextDay.setUTCHours(24, 0, 0, 0)
+  midnightTimer = setTimeout(loadAnalysis, nextDay.getTime() - Date.now())
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  analysisEcharts(timeZone).then(data => {
+  analysisEcharts(timeZone, signal).then(data => {
+    if (signal.aborted) return
     if (!data || !data.numberCount) {
       analysisLoading.value = false;
       return;
@@ -301,12 +309,33 @@ onMounted(() => {
     daySendTotal = data.daySendTotal || 0
     analysisLoading.value = false
     initPicture();
-    first = false
   }).catch(err => {
+    if (signal.aborted) return
     console.error('Failed to load analysisEcharts:', err);
     analysisLoading.value = false;
   })
-})
+}
+
+function activateAnalysis() {
+  if (analysisRequest) return
+  window.addEventListener('resize', resizeAnalysis)
+  setStyle()
+  loadAnalysis()
+}
+
+function stopAnalysis() {
+  window.removeEventListener('resize', resizeAnalysis)
+  analysisRequest?.abort()
+  analysisRequest = undefined
+  clearTimeout(midnightTimer)
+  transportChecks.value = null
+  widthChange.cancel()
+}
+
+onMounted(activateAnalysis)
+onActivated(activateAnalysis)
+onDeactivated(stopAnalysis)
+onBeforeUnmount(stopAnalysis)
 
 const widthChange = debounce(initPicture, 500, {
   leading: false,
@@ -320,23 +349,7 @@ watch(() => uiStore.asideShow, () => {
   }
 })
 
-onActivated(() => {
-  if (first) return
-  if (window.innerWidth !== leaveWidth && leaveWidth !== 0) {
-    widthChange()
-  } else if (!senderPie) {
-    widthChange()
-  } else if (analysisDark !== uiStore.dark) {
-    initPicture()
-    analysisDark = uiStore.dark
-  }
-})
-
-onDeactivated(() => {
-  leaveWidth = window.innerWidth
-})
-
-window.onresize = () => {
+function resizeAnalysis() {
   setStyle()
   widthChange()
 }
@@ -348,7 +361,6 @@ const isAnalysisRoute = () => {
 
 watch(() => uiStore.dark, () => {
   if (!isAnalysisRoute()) return
-  analysisDark = uiStore.dark
   initPicture()
 })
 

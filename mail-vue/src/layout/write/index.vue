@@ -52,7 +52,7 @@
           </template>
         </el-input-tag>
         <el-input v-model="form.subject" :placeholder="t('subject')" />
-        <tinyEditor :def-value="defValue" ref="editor" @change="change" @focus="focusChange" />
+        <tinyEditor v-if="show" :key="generation" :def-value="form.content" ref="editor" @change="change" @focus="focusChange" />
         <div class="button-item">
           <div class="att-add" @click="chooseFile">
             <Icon icon="iconamoon:attachment-fill" width="24" height="24"/>
@@ -113,7 +113,7 @@ import {fileToBase64, formatBytes} from "@/utils/file-utils.js";
 import {getIconByName} from "@/utils/icon-utils.js";
 import sendPercent from "@/components/send-percent/index.vue"
 import {toOssDomain} from "@/utils/convert.js";
-import {signObjectUrls} from "@/request/object.js";
+import { formatQuotedImages } from '@/utils/attachment-urls.js';
 import {formatDetailDate} from "@/utils/day.js";
 import {useSettingStore} from "@/store/setting.js";
 import {userDraftStore} from "@/store/draft.js";
@@ -140,7 +140,7 @@ const draftStore = userDraftStore()
 const settingStore = useSettingStore()
 const emailStore = useEmailStore();
 const accountStore = useAccountStore()
-const editor = ref({})
+const editor = ref(null)
 const userStore = useUserStore();
 const show = ref(false);
 const percent = ref(0)
@@ -154,7 +154,6 @@ let generation = 0
 let saveTick = 0
 let openingDraft = false
 let attachmentReads = 0
-const defValue = ref('')
 const contactsTabRef = ref({})
 const showContacts = ref(false)
 const mySelect = ref()
@@ -265,19 +264,26 @@ function addTagChange(val) {
 }
 
 function clearContent() {
+  const target = session
   ElMessageBox.confirm(t('clearContentConfirm'), {
     confirmButtonText: t('confirm'),
     cancelButtonText: t('cancel'),
     type: 'warning'
   }).then(() => {
+    if (!isCurrent(target) || !show.value || busy.value || attemptKey.value) return
     form.receiveEmail = []
     form.subject = form.content = form.text = form.sendType = ''
     form.emailId = 0
-    form.attachments = []
-    defValue.value = ''
-    editor.value.clearEditor()
+    clearAttachments()
+    editor.value?.clearEditor()
   }).catch(() => {})
 
+}
+
+function clearAttachments() {
+  // The array also identifies the pickers and reads belonging to this body.
+  form.attachments = []
+  attachmentReads = 0
 }
 
 function delAtt(index) {
@@ -289,21 +295,21 @@ function chooseFile() {
   doc.setAttribute("type", "file")
   doc.multiple = true;
   const target = session
+  const attachments = form.attachments
+  const active = () => attachments === form.attachments && isCurrent(target) && show.value && !busy.value && !attemptKey.value
   doc.onchange = async (e) => {
-
-    const fileList = e.target.files;
-
+    if (!active()) return
     attachmentReads++
     try {
-      for (const file of fileList) {
+      for (const file of e.target.files) {
         const content = await fileToBase64(file)
-        if (!isCurrent(target) || !show.value || busy.value || attemptKey.value) return
-        form.attachments.push({ content, filename: file.name, size: file.size, contentType: file.type })
+        if (!active()) return
+        attachments.push({ content, filename: file.name, size: file.size, contentType: file.type })
       }
     } catch {
-      ElMessage.error(t('composeDraftSaveFailed'))
+      if (active()) ElMessage.error(t('composeDraftSaveFailed'))
     } finally {
-      if (isCurrent(target)) attachmentReads--
+      if (attachments === form.attachments) attachmentReads--
     }
   }
   doc.click()
@@ -393,10 +399,7 @@ async function sendEmail() {
     return
   }
 
-  if (!form.content) {
-    form.content = editor.value.getContent();
-  }
-
+  if (!busy.value && !attemptKey.value) editor.value?.syncContent()
   if (!form.content) {
     ElMessage({
       message: t('emptyContentMsg'),
@@ -469,18 +472,15 @@ function resetForm() {
   busy.value = false
   attemptKey.value = null
   attemptState.value = saveState.value = ''
-  attachmentReads = 0
-  defValue.value = ''
   form.text = ''
   form.receiveEmail = []
   form.subject = ''
   form.content = ''
   form.manyType = null
-  form.attachments = []
+  clearAttachments()
   form.sendType = ''
   form.emailId = 0
   form.draftId = null
-  editor.value?.clearEditor?.()
 }
 
 function change(content, text) {
@@ -503,16 +503,13 @@ function openForward(email) {
   form.subject = email.subject
   form.sendType = 'forward'
 
-  defValue.value = ''
-
   setTimeout(async () => {
     const forwarded = await formatImageAsync(email.content) ||
       `<pre style="font-family: inherit;word-break: break-word;white-space: pre-wrap;margin: 0">${email.text}</pre>`
     if (generation !== frame || show.value) return
-    defValue.value = `
+    form.content = `
       ${forwarded}
     `
-    form.content = defValue.value
     open()
 
 
@@ -536,13 +533,11 @@ function openReply(email) {
   form.sendType = 'reply'
   form.emailId = email.emailId
 
-  defValue.value = ''
-
   setTimeout(async () => {
     const quoted = await formatImageAsync(email.content) ||
       `<pre style="font-family: inherit;word-break: break-word;white-space: pre-wrap;margin: 0">${email.text}</pre>`
     if (generation !== frame || show.value) return
-    defValue.value = `
+    form.content = `
     <div></div>
     <div>
     <br>
@@ -553,7 +548,6 @@ function openReply(email) {
           ${quoted}
       </article>
     </blockquote>`
-    form.content = defValue.value
     open()
 
   })
@@ -605,13 +599,11 @@ function openReplyAll(email) {
   form.sendType = 'reply';
   form.emailId = email.emailId;
 
-  defValue.value = '';
-
   setTimeout(async () => {
     const quoted = await formatImageAsync(email.content) ||
       `<pre style="font-family: inherit;word-break: break-word;white-space: pre-wrap;margin: 0">${email.text}</pre>`
     if (generation !== frame || show.value) return
-    defValue.value = `
+    form.content = `
     <div></div>
     <div>
     <br>
@@ -622,7 +614,6 @@ function openReplyAll(email) {
           ${quoted}
       </article>
     </blockquote>`;
-    form.content = defValue.value
     open();
 
   });
@@ -634,27 +625,12 @@ function openReplyAll(email) {
  * the quoted HTML is injected into the editor.
  */
 async function formatImageAsync(content) {
-  content = content || '';
-  const domain = toOssDomain(settingStore.settings.r2Domain);
-  if (domain) return content.replace(/{{domain}}/g, domain + '/');
-
-  const keys = [...new Set(
-    [...content.matchAll(/{{domain}}(attachments\/[A-Za-z0-9._-]+)/g)].map(match => match[1])
-  )];
-  let urls = {};
-  if (keys.length > 0) {
-    try {
-      const response = await signObjectUrls(keys);
-      urls = response?.urls || {};
-    } catch (_) {}
-  }
-  return content
-    .replace(/{{domain}}(attachments\/[A-Za-z0-9._-]+)/g, (match, key) => urls[key] || '')
-    .replace(/{{domain}}/g, '/');
+  const frame = generation
+  return formatQuotedImages(content, toOssDomain(settingStore.settings.r2Domain), () => generation === frame && !show.value)
 }
 
 function open() {
-  if (show.value) { editor.value.focus(); return }
+  if (show.value) { editor.value?.focus(); return }
   generation++
   owner = resolveTabSession()
   session = createDraftSession(db.value)
@@ -669,7 +645,6 @@ function open() {
     form.name = userStore.user?.name || '';
   }
   show.value = true;
-  editor.value.focus()
 }
 
 function openWithRecipient(email) {
@@ -689,10 +664,8 @@ function openDraft(draft) {
   nextTick(() => { openingDraft = false })
   form.draftId = draft.draftId
   attemptKey.value = draft.attemptKey || null
-  defValue.value = form.content
   show.value = true
   if (attemptKey.value) checkAttempt()
-  else editor.value.focus()
 }
 
 watch(db, () => {
@@ -739,6 +712,7 @@ async function close() {
     resetForm()
     return
   }
+  if (!attemptKey.value) editor.value?.syncContent()
   busy.value = true
   try {
     if (!attemptKey.value) await saveDraft()

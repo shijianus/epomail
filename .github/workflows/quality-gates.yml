@@ -197,10 +197,16 @@ jobs:
   worker:
     name: Worker (full test suite + deploy dry-run)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Checkout Code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          # The D01 baseline and D02 reader are pinned historical Git objects.
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@7088e561eb65bb68695d245aa206f005ef30921d # v4.1.0
@@ -243,8 +249,28 @@ jobs:
       - name: Install browser test dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+      - name: E0 inventory only (BLOCKED, not interoperability acceptance)
+        shell: bash
+        run: |
+          status=0
+          inventory=$(node scripts/pqc-interop-check.mjs) || status=$?
+          if [[ "$status" != 2 ]]; then
+            printf '::error::E0 inventory exited %s, expected 2 (BLOCKED)\n' "$status"
+            exit 1
+          fi
+          jq -e '.scope == "local-inventory-only" and .gate == "BLOCKED"' <<< "$inventory" > /dev/null
+          printf '%s\n' "$inventory"
+          printf '%s\n' '### G-E0 — BLOCKED' '' \
+            'Inventory only (expected exit 2). No independent interoperability or backup/restore acceptance. G-E remains closed.' \
+            >> "$GITHUB_STEP_SUMMARY"
+
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
+
+      # Wrangler's build hook has installed the Vue and login dependencies;
+      # Worker dependencies, root Playwright and Chromium are also ready here.
+      - name: Discover and run root Node tests (including helpers)
+        run: node --test --test-concurrency=1 tests/*.test.mjs tests/helpers/*.test.mjs tests/test-i18n-gates.mjs
 
       - name: Release preflight and evidence contract
         run: |
@@ -267,6 +293,11 @@ jobs:
             node scripts/package-candidate.mjs "$RUNNER_TEMP/worker-rebuild" "$RUNNER_TEMP/rebuilt-release" "$GITHUB_SHA"
           )
           cmp "$RUNNER_TEMP/frozen-release/epomail-candidate.tar.gz" "$RUNNER_TEMP/rebuilt-release/epomail-candidate.tar.gz"
+
+      - name: D01 upgrade and D02 reader rollback (three local Workers, single and dual D1)
+        shell: bash
+        run: |
+          bash scripts/pqc-upgrade-ci.sh "$RUNNER_TEMP/worker-dry-run/index.js" "$RUNNER_TEMP/worker-rebuild/index.js"
 
       - name: Verify and dry-run the extracted staging candidate
         shell: bash
@@ -416,6 +447,9 @@ jobs:
 
       - name: Vite production build
         run: pnpm --dir mail-vue run build
+
+      - name: Mail selection, incremental delivery, editor and attachment regression tests
+        run: node --test tests/mail-list-state.test.mjs tests/editor-rebuild.test.mjs tests/attachment-urls.test.mjs
 
       - name: UI localization and public audit display regression tests
         run: node --test tests/ui-localization.test.mjs tests/audit-visitor-display.test.mjs

@@ -14,10 +14,24 @@ import { ensureUserSessionTable } from '../utils/session-auth-store.js';
 import { ensureSessionRevocationSchema } from '../utils/session-revocation.js';
 import { ensureStorageProbeHistory } from '../utils/storage-probe-history.js';
 
+function attachmentReferenceValid(prefix = '') {
+	const format = `${prefix}storage_format`;
+	const ref = `${prefix}object_ref`;
+	return `(${format} = 'legacy' AND ${ref} IS NULL) OR
+	(${format} <> 'legacy' AND ${ref} IS NOT NULL AND length(${ref}) BETWEEN 1 AND 128)`;
+}
+
 const ATTACHMENT_REF_COLUMN = `object_ref TEXT CHECK (
-	(storage_format = 'legacy' AND object_ref IS NULL) OR
-	(storage_format <> 'legacy' AND object_ref IS NOT NULL AND length(object_ref) BETWEEN 1 AND 128)
+	${attachmentReferenceValid()}
 )`;
+
+// SQLite cannot add a CHECK to a column left by an interrupted upgrade. Keep
+// the original table, indexes and references; enforce the same rule in place.
+const attachmentReferenceGuards = ['INSERT', 'UPDATE'].map(event => `
+	CREATE TRIGGER IF NOT EXISTS trg_attachment_reference_${event.toLowerCase()}
+	BEFORE ${event} ON attachments WHEN NOT COALESCE((${attachmentReferenceValid('NEW.')}), 0)
+	BEGIN SELECT RAISE(ABORT, 'Invalid attachment reference'); END`);
+
 const ATTACHMENT_OBJECT_TABLE = `CREATE TABLE IF NOT EXISTS attachment_object (
 	object_ref TEXT NOT NULL CHECK (length(object_ref) BETWEEN 1 AND 128),
 	generation INTEGER NOT NULL CHECK (typeof(generation) = 'integer' AND generation > 0),
@@ -44,22 +58,44 @@ function timingSafeEqual(a, b) {
 	return diff === 0;
 }
 
+// Only deduplicate completed prerequisites within this init call. Standalone
+// migrations, another binding or a retry must always inspect real storage.
+function schemaInstaller(c) {
+	const installed = new Set();
+	return async (...steps) => {
+		for (const step of steps) {
+			if (installed.has(step)) continue;
+			await step(c);
+			installed.add(step);
+		}
+	};
+}
+
+const ensureSessions = c => ensureUserSessionTable(getUserDb(c));
+
 async function addMissingColumns(db, table, statements) {
-	const { results } = await db.prepare(`PRAGMA table_info('${table}')`).all();
-	const existing = new Set(results.map(column => column.name));
-	for (const statement of statements) {
-		const [, target, column] = /^ALTER TABLE (\w+) ADD COLUMN (\w+) /.exec(statement);
+	const columns = statements.map(sql => {
+		const [, target, name] = /^ALTER TABLE (\w+) ADD COLUMN (\w+) /.exec(sql);
 		if (target !== table) throw new Error(`Unexpected migration table: ${target}`);
-		if (existing.has(column)) continue;
+		return { name, sql };
+	});
+	let pending = columns;
+	let conflict;
+	for (;;) {
+		const { results } = await db.prepare(`PRAGMA table_info('${table}')`).all();
+		const existing = new Set(results.map(column => column.name.toLowerCase()));
+		const missing = pending.filter(column => !existing.has(column.name));
+		if (!missing.length) return existing;
+		// A concurrent ALTER can roll back the entire D1 batch. Only retry
+		// after confirming progress; never treat an unrelated failure as success.
+		if (conflict && missing.length === pending.length) throw conflict;
 		try {
-			await db.prepare(statement).run();
+			await db.batch(missing.map(column => db.prepare(column.sql)));
+			return existing;
 		} catch (error) {
-			// A concurrent initializer may have added this column after the read.
-			// Propagate all other errors so the upgrade cannot report success.
 			if (!/duplicate column name/i.test(error.message)) throw error;
-			const current = await db.prepare(`SELECT 1 AS present FROM pragma_table_info('${table}') WHERE name=?`)
-				.bind(column).first();
-			if (!current) throw error;
+			pending = missing;
+			conflict = error;
 		}
 	}
 }
@@ -104,8 +140,9 @@ const dbInit = {
 		const auth = await this.authorizeRequest(c, { allowUrlParam: true });
 		if (!auth.ok) return auth.response;
 
-		await this.intDB(c);
-		await this.v3_23DB(c);
+		const install = schemaInstaller(c);
+		await this.intDB(c, install);
+		await this.v3_23DB(c, install);
 		await this.v3_18DB(c);
 		await this.v1_1DB(c);
 		await this.v1_2DB(c);
@@ -120,7 +157,6 @@ const dbInit = {
 		await this.v2_4DB(c);
 		await this.v2_5DB(c);
 		await this.v2_6DB(c);
-		await this.v2_7DB(c);
 		await this.v2_8DB(c);
 		await this.v2_9DB(c);
 		await this.v3_0DB(c);
@@ -145,16 +181,15 @@ const dbInit = {
 		await this.v3_20DB(c);
 		await this.v3_21DB(c);
 		await this.v3_22DB(c);
-		await this.v3_23DB(c);
-		await this.v3_24DB(c);
+		await this.v3_24DB(c, install);
 		await this.v3_25DB(c);
-		await this.v3_26DB(c);
-		await this.v3_27DB(c);
+		await this.v3_26DB(c, install);
+		await this.v3_27DB(c, install);
 		await this.v3_28DB(c);
-		await this.v3_29DB(c);
+		await this.v3_29DB(c, install);
 		await this.v3_30DB(c);
 		await this.v3_31DB(c);
-		await this.v3_32DB(c);
+		await this.v3_32DB(c, install);
 		await this.v3_33DB(c);
 		await settingService.refresh(c);
 		const generatedAdminPassword = c.get('generatedAdminPassword');
@@ -172,20 +207,26 @@ const dbInit = {
 		]);
 		await db.batch([
 			db.prepare(ATTACHMENT_OBJECT_TABLE),
+			...attachmentReferenceGuards.map(sql => db.prepare(sql)),
 			db.prepare('CREATE INDEX IF NOT EXISTS idx_attachments_object_ref ON attachments(object_ref)'),
 			db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_attachment_object_active ON attachment_object(object_ref) WHERE state='active'"),
 			db.prepare('CREATE INDEX IF NOT EXISTS idx_attachment_object_cleanup ON attachment_object(state, cleanup_at)'),
 			db.prepare('CREATE INDEX IF NOT EXISTS idx_attachment_object_kid ON attachment_object(kid, state)')
 		]);
+		const ddl = await db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='attachments'").first('sql');
+		if (!ddl.includes(ATTACHMENT_REF_COLUMN)) {
+			// Do not silently relabel, erase or publish inconsistent historical rows.
+			const invalid = await db.prepare(`SELECT 1 FROM attachments WHERE NOT COALESCE((${attachmentReferenceValid()}), 0) LIMIT 1`).first();
+			if (invalid) throw new Error('Attachment reference review required');
+		}
 	},
 
-	async v3_32DB(c) {
+	async v3_32DB(c, install = schemaInstaller(c)) {
 		const mailDb = getMailDb(c);
 		const userDb = getUserDb(c);
-		await ensureMailReliabilitySchema(c);
+		await install(ensureMailReliabilitySchema);
 		await backfillWelcomeReceipts(c);
-		await ensureUserSessionTable(userDb);
-		await ensureSessionRevocationSchema(c);
+		await install(ensureSessions, ensureSessionRevocationSchema);
 		await mailDb.batch([
 			mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_email_user_body_bytes ON email(user_id,${MAIL_BODY_BYTES_SQL})`),
 			mailDb.prepare('CREATE INDEX IF NOT EXISTS idx_attachments_user_size ON attachments(user_id,size)'),
@@ -210,8 +251,8 @@ const dbInit = {
 		]);
 	},
 
-	async v3_29DB(c) {
-		await ensureStorageProbeHistory(c);
+	async v3_29DB(c, install = schemaInstaller(c)) {
+		await install(ensureStorageProbeHistory);
 	},
 
 	async v3_28DB(c) {
@@ -232,13 +273,12 @@ const dbInit = {
 			AND receive_claim_key IS NULL AND outbound_task_id IS NULL`).run();
 	},
 
-	async v3_27DB(c) {
-		await ensureSessionRevocationSchema(c);
+	async v3_27DB(c, install = schemaInstaller(c)) {
+		await install(ensureSessionRevocationSchema);
 	},
 
-	async v3_26DB(c) {
-		const userDb = getUserDb(c);
-		await ensureUserSessionTable(userDb);
+	async v3_26DB(c, install = schemaInstaller(c)) {
+		await install(ensureSessions);
 	},
 
 	async securityMigrate(c) {
@@ -296,16 +336,7 @@ const dbInit = {
 			{ name: 'ai_models', sql: `ALTER TABLE role ADD COLUMN ai_models TEXT DEFAULT '';` }
 		];
 
-		for (const col of roleColumns) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('role') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`跳过 role 字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'role', roleColumns.map(col => col.sql));
 
 		// 2. Standard 6 default groups (仅在六个标准身份分组均不存在时播种，杜绝站长删除 LV.0 / LV.1 后在此被强制复活)
 		let hasRoleSeeded = false;
@@ -518,17 +549,12 @@ const dbInit = {
 
 		async v3_25DB(c) {
 			const userDb = getUserDb(c);
-			for (const [name, definition] of [
-				['initial_password_hash', "TEXT NOT NULL DEFAULT ''"],
-				['telegram_share_version', 'INTEGER NOT NULL DEFAULT 0'],
-				['deletion_requested_at', "TEXT NOT NULL DEFAULT ''"],
-				['deletion_status', "TEXT NOT NULL DEFAULT ''"]
-			]) {
-				const exists = await userDb.prepare(
-					`SELECT 1 AS present FROM pragma_table_info('user') WHERE name = ? LIMIT 1`
-				).bind(name).first();
-				if (!exists) await userDb.prepare(`ALTER TABLE user ADD COLUMN ${name} ${definition}`).run();
-			}
+			await addMissingColumns(userDb, 'user', [
+				"ALTER TABLE user ADD COLUMN initial_password_hash TEXT NOT NULL DEFAULT ''",
+				'ALTER TABLE user ADD COLUMN telegram_share_version INTEGER NOT NULL DEFAULT 0',
+				"ALTER TABLE user ADD COLUMN deletion_requested_at TEXT NOT NULL DEFAULT ''",
+				"ALTER TABLE user ADD COLUMN deletion_status TEXT NOT NULL DEFAULT ''"
+			]);
 			await userDb.prepare(`
 				CREATE TABLE IF NOT EXISTS legal_acceptance (
 					id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -542,7 +568,7 @@ const dbInit = {
 			await userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_legal_acceptance_user ON legal_acceptance(user_id)`).run();
 		},
 
-		async v3_24DB(c) {
+		async v3_24DB(c, install = schemaInstaller(c)) {
 			const mailDb = getMailDb(c);
 			const columns = [
 				{ name: 'trashed_at', sql: 'ALTER TABLE email ADD COLUMN trashed_at TEXT;' },
@@ -550,48 +576,35 @@ const dbInit = {
 				{ name: 'receive_claim_key', sql: 'ALTER TABLE email ADD COLUMN receive_claim_key TEXT;' },
 				{ name: 'outbound_task_id', sql: 'ALTER TABLE email ADD COLUMN outbound_task_id TEXT;' }
 			];
-			for (const column of columns) {
-				const exists = await mailDb.prepare(
-					`SELECT 1 AS present FROM pragma_table_info('email') WHERE name = ? LIMIT 1`
-				).bind(column.name).first();
-				if (!exists) await mailDb.prepare(column.sql).run();
-			}
+			await addMissingColumns(mailDb, 'email', columns.map(col => col.sql));
 			// Legacy rows have no deletion timestamp. Grant a fresh minimum
 			// retention window instead of treating message age as deletion age.
-			await mailDb.prepare(`UPDATE email SET trashed_at = CURRENT_TIMESTAMP WHERE is_del = 1 AND trashed_at IS NULL`).run();
-			await mailDb.prepare(`UPDATE email SET spam_at = CURRENT_TIMESTAMP WHERE is_spam = 1 AND spam_at IS NULL`).run();
-			await mailDb.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_email_receive_claim ON email(receive_claim_key) WHERE receive_claim_key IS NOT NULL`).run();
-			await mailDb.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_email_outbound_task ON email(outbound_task_id) WHERE outbound_task_id IS NOT NULL`).run();
-			await mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_email_trash_expiry ON email(is_del, trashed_at)`).run();
-			await ensureMailReliabilitySchema(c);
-			await ensureNoticeDeliverySchema(c);
+			await mailDb.batch([
+				mailDb.prepare(`UPDATE email SET trashed_at = CURRENT_TIMESTAMP WHERE is_del = 1 AND trashed_at IS NULL`),
+				mailDb.prepare(`UPDATE email SET spam_at = CURRENT_TIMESTAMP WHERE is_spam = 1 AND spam_at IS NULL`),
+				mailDb.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_email_receive_claim ON email(receive_claim_key) WHERE receive_claim_key IS NOT NULL`),
+				mailDb.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_email_outbound_task ON email(outbound_task_id) WHERE outbound_task_id IS NOT NULL`),
+				mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_email_trash_expiry ON email(is_del, trashed_at)`)
+			]);
+			await install(ensureMailReliabilitySchema, ensureNoticeDeliverySchema);
 		},
 
 		// v3_23DB: account security version and durable passkey history.
 		// auth_version invalidates sessions, pending MFA and step-up proofs after
 		// a password/factor change; passkey_history prevents an emptied list from
 		// being mistaken for a brand-new account.
-		async v3_23DB(c) {
+		async v3_23DB(c, install = schemaInstaller(c)) {
 			const userDb = getUserDb(c);
 			const columns = [
 				{ name: 'auth_version', sql: 'ALTER TABLE user ADD COLUMN auth_version INTEGER NOT NULL DEFAULT 0;' },
 				{ name: 'passkey_history', sql: 'ALTER TABLE user ADD COLUMN passkey_history INTEGER NOT NULL DEFAULT 0;' }
 			];
-			for (const column of columns) {
-				const exists = await userDb.prepare(
-					`SELECT 1 AS present FROM pragma_table_info('user') WHERE name = ? LIMIT 1`
-				).bind(column.name).first();
-				if (!exists) await userDb.prepare(column.sql).run();
-			}
-			const hasKeys = await userDb.prepare(
-				`SELECT 1 AS present FROM pragma_table_info('user') WHERE name = 'security_keys'`
-			).first();
-			if (hasKeys) await userDb.prepare(`
+			const existing = await addMissingColumns(userDb, 'user', columns.map(col => col.sql));
+			if (existing.has('security_keys')) await userDb.prepare(`
 				UPDATE user SET passkey_history = 1
 				WHERE passkey_history = 0 AND security_keys IS NOT NULL AND security_keys NOT IN ('', '[]')
 			`).run();
-			await ensureAiBudgetSchema(c);
-			await ensureAuthSecurityOperationSchema(c);
+			await install(ensureAiBudgetSchema, ensureAuthSecurityOperationSchema);
 		},
 
 		// v3_22DB: 对象存储删除状态机与附件/去重索引。
@@ -769,21 +782,18 @@ const dbInit = {
 		const existingCols = new Set((tableInfo?.results || []).map(r => r.name));
 		const presentLegacy = legacyColMap.filter(item => existingCols.has(item.col));
 
-		for (const item of presentLegacy) {
-			// Keep the legacy columns during the rollback window. Existing
-			// setting_ext values remain authoritative on retries.
-			await userDb.prepare(`
+		// Copy legacy values before filling defaults. Existing setting_ext entries
+		// remain authoritative, including when retrying an interrupted upgrade.
+		await userDb.batch([
+			...presentLegacy.map(item => userDb.prepare(`
 				INSERT OR IGNORE INTO setting_ext (key, value)
 				SELECT ?, CAST(${item.col} AS TEXT) FROM setting
 				WHERE ${item.col} IS NOT NULL LIMIT 1
-			`).bind(item.key).run();
-		}
-
-		for (const item of legacyColMap) {
-			await userDb.prepare(
+			`).bind(item.key)),
+			...legacyColMap.map(item => userDb.prepare(
 				`INSERT OR IGNORE INTO setting_ext (key, value) VALUES (?, ?)`
-			).bind(item.key, item.def).run();
-		}
+			).bind(item.key, item.def))
+		]);
 	},
 
 	// v3_17DB: 违规裁决闭环迁移：
@@ -1027,16 +1037,7 @@ const dbInit = {
 			{ name: 'oauth_login_enabled', sql: `ALTER TABLE setting ADD COLUMN oauth_login_enabled INTEGER NOT NULL DEFAULT 0;` },
 			{ name: 'oauth_providers', sql: `ALTER TABLE setting ADD COLUMN oauth_providers TEXT NOT NULL DEFAULT '{}';` }
 		];
-		for (const col of missingSettingCols) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('setting') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`v3_16DB 跳过 setting 字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'setting', missingSettingCols.map(col => col.sql));
 	},
 
 	async v3_15DB(c) {
@@ -1127,16 +1128,7 @@ const dbInit = {
 			{ name: 'privacy_url', sql: `ALTER TABLE setting ADD COLUMN privacy_url TEXT NOT NULL DEFAULT '';` }
 		];
 
-		for (const col of aiSettingCols) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('setting') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`跳过 setting 字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'setting', aiSettingCols.map(col => col.sql));
 
 		// 1. 主站长账号优先初始化：确保冷启动时 c.env.admin 首个落库，且缺失 admin_initial_password 时在生产环境安全失败（禁止吞掉异常）
 		if (c.env.admin) {
@@ -1255,16 +1247,7 @@ const dbInit = {
 			{ name: 'attachment_cascade_delete', sql: `ALTER TABLE setting ADD COLUMN attachment_cascade_delete INTEGER NOT NULL DEFAULT 1;` }
 		];
 
-		for (const col of settingColumns) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('setting') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`跳过 setting 字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'setting', settingColumns.map(col => col.sql));
 	},
 
 	async v3_11DB(c) {
@@ -1280,16 +1263,7 @@ const dbInit = {
 			{ name: 'external_db_target', sql: `ALTER TABLE setting ADD COLUMN external_db_target TEXT NOT NULL DEFAULT 'mail';` }
 		];
 
-		for (const col of settingColumns) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('setting') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`跳过 setting 字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'setting', settingColumns.map(col => col.sql));
 	},
 
 	async v3_10DB(c) {
@@ -1302,16 +1276,7 @@ const dbInit = {
 			{ name: 'storage_provider', sql: `ALTER TABLE setting ADD COLUMN storage_provider TEXT NOT NULL DEFAULT 'auto';` }
 		];
 
-		for (const col of settingColumns) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('setting') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`跳过 setting 字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'setting', settingColumns.map(col => col.sql));
 
 		// 2. User 表用户专属存储与配额字段
 		const userColumns = [
@@ -1320,16 +1285,7 @@ const dbInit = {
 			{ name: 'byo_storage_config', sql: `ALTER TABLE user ADD COLUMN byo_storage_config TEXT NOT NULL DEFAULT '{}';` }
 		];
 
-		for (const col of userColumns) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('user') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`跳过 user 字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'user', userColumns.map(col => col.sql));
 	},
 
 	async v3_9DB(c) {
@@ -1382,16 +1338,7 @@ const dbInit = {
 			{ name: 'security_keys', sql: `ALTER TABLE user ADD COLUMN security_keys TEXT NOT NULL DEFAULT '[]';` }
 		];
 
-		for (const col of columns) {
-			try {
-				const colInfo = await userDb.prepare(`SELECT * FROM pragma_table_info('user') WHERE name = ? limit 1`).bind(col.name).first();
-				if (!colInfo) {
-					await userDb.prepare(col.sql).run();
-				}
-			} catch (e) {
-				console.warn(`跳过字段 ${col.name}：${e.message}`);
-			}
-		}
+		await addMissingColumns(userDb, 'user', columns.map(col => col.sql));
 	},
 
 	async v3_7DB(c) {
@@ -1507,11 +1454,7 @@ const dbInit = {
 
 	async v2_9DB(c) {
 		const userDb = getUserDb(c);
-		try {
-			await userDb.prepare(`UPDATE setting SET auto_refresh = 5 WHERE auto_refresh = 1;`).run();
-		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
-		}
+		await userDb.prepare(`UPDATE setting SET auto_refresh = 5 WHERE auto_refresh = 1;`).run();
 	},
 
 	async v2_8DB(c) {
@@ -1525,15 +1468,11 @@ const dbInit = {
 
 	async v2_7DB(c) {
 		const userDb = getUserDb(c);
-		try {
-			// 仅当旧列 auto_refresh_time 存在且新列 auto_refresh 尚不存在时才重命名（全新库 CREATE TABLE 已含 auto_refresh）
-			const oldCol = await userDb.prepare(`SELECT * FROM pragma_table_info('setting') WHERE name = 'auto_refresh_time' limit 1`).first();
-			const newCol = await userDb.prepare(`SELECT * FROM pragma_table_info('setting') WHERE name = 'auto_refresh' limit 1`).first();
-			if (oldCol && !newCol) {
-				await userDb.prepare(`ALTER TABLE setting RENAME COLUMN auto_refresh_time TO auto_refresh;`).run();
-			}
-		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+		// 仅当旧列 auto_refresh_time 存在且新列 auto_refresh 尚不存在时才重命名（全新库 CREATE TABLE 已含 auto_refresh）
+		const { results } = await userDb.prepare(`SELECT name FROM pragma_table_info('setting')
+			WHERE name IN ('auto_refresh_time', 'auto_refresh')`).all();
+		if (results.length === 1 && results[0].name === 'auto_refresh_time') {
+			await userDb.prepare(`ALTER TABLE setting RENAME COLUMN auto_refresh_time TO auto_refresh;`).run();
 		}
 	},
 
@@ -1639,16 +1578,9 @@ const dbInit = {
 		const userDb = getUserDb(c);
 		const mailDb = getMailDb(c);
 
-		const userColumns = [
+		await addMissingColumns(userDb, 'setting', [
 			`ALTER TABLE setting ADD COLUMN reg_verify_count INTEGER NOT NULL DEFAULT 1;`,
 			`ALTER TABLE setting ADD COLUMN add_verify_count INTEGER NOT NULL DEFAULT 1;`,
-			`CREATE TABLE IF NOT EXISTS verify_record (
-				vr_id INTEGER PRIMARY KEY AUTOINCREMENT,
-				ip TEXT NOT NULL DEFAULT '',
-				count INTEGER NOT NULL DEFAULT 1,
-				type INTEGER NOT NULL DEFAULT 0,
-				update_time DATETIME DEFAULT CURRENT_TIMESTAMP
-			);`,
 			`ALTER TABLE setting ADD COLUMN notice_title TEXT NOT NULL DEFAULT 'EpoCanvas Mail';`,
 			`ALTER TABLE setting ADD COLUMN notice_content TEXT NOT NULL DEFAULT '';`,
 			`ALTER TABLE setting ADD COLUMN notice_type TEXT NOT NULL DEFAULT 'none';`,
@@ -1657,13 +1589,18 @@ const dbInit = {
 			`ALTER TABLE setting ADD COLUMN notice_position TEXT NOT NULL DEFAULT 'top-right';`,
 			`ALTER TABLE setting ADD COLUMN notice_width INTEGER NOT NULL DEFAULT 340;`,
 			`ALTER TABLE setting ADD COLUMN notice INTEGER NOT NULL DEFAULT 0;`,
-			`ALTER TABLE setting ADD COLUMN no_recipient INTEGER NOT NULL DEFAULT 1;`,
-			`UPDATE role SET avail_domain = '' WHERE role.avail_domain LIKE '@%';`
-		];
-
-		await Promise.all(userColumns.map(async sql => {
-			try { await userDb.prepare(sql).run(); } catch (e) { console.warn(`跳过字段：${e.message}`); }
-		}));
+			`ALTER TABLE setting ADD COLUMN no_recipient INTEGER NOT NULL DEFAULT 1;`
+		]);
+		await userDb.batch([
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS verify_record (
+				vr_id INTEGER PRIMARY KEY AUTOINCREMENT,
+				ip TEXT NOT NULL DEFAULT '',
+				count INTEGER NOT NULL DEFAULT 1,
+				type INTEGER NOT NULL DEFAULT 0,
+				update_time DATETIME DEFAULT CURRENT_TIMESTAMP
+			);`),
+			userDb.prepare(`UPDATE role SET avail_domain = '' WHERE role.avail_domain LIKE '@%';`)
+		]);
 
 		try {
 			await mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_email_user_id_account_id ON email(user_id, account_id);`).run();
@@ -1998,13 +1935,13 @@ const dbInit = {
 		}
 	},
 
-	async intDB(c) {
+	async intDB(c, install = schemaInstaller(c)) {
 		const mailDb = getMailDb(c);
 		const userDb = getUserDb(c);
 
 		// 初始化邮件域表结构 (Mail DB)
-		await mailDb.prepare(`
-			CREATE TABLE IF NOT EXISTS email (
+		await mailDb.batch([
+			mailDb.prepare(`CREATE TABLE IF NOT EXISTS email (
 				email_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
 				send_email TEXT,
 				name TEXT,
@@ -2022,19 +1959,17 @@ const dbInit = {
 				is_official INTEGER NOT NULL DEFAULT 0,
 				is_del INTEGER DEFAULT 0 NOT NULL
 			)
-		`).run();
+			`),
 
-		await mailDb.prepare(`
-			CREATE TABLE IF NOT EXISTS star (
+			mailDb.prepare(`CREATE TABLE IF NOT EXISTS star (
 				star_id INTEGER PRIMARY KEY AUTOINCREMENT,
 				user_id INTEGER NOT NULL,
 				email_id INTEGER NOT NULL,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 			)
-		`).run();
+			`),
 
-		await mailDb.prepare(`
-			CREATE TABLE IF NOT EXISTS attachments (
+			mailDb.prepare(`CREATE TABLE IF NOT EXISTS attachments (
 				att_id INTEGER PRIMARY KEY AUTOINCREMENT,
 				user_id INTEGER NOT NULL,
 				email_id INTEGER NOT NULL,
@@ -2051,19 +1986,14 @@ const dbInit = {
 				encoding TEXT,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 			)
-		`).run();
+			`),
 
-		for (const sql of [
-			`CREATE INDEX IF NOT EXISTS idx_attachments_email_id ON attachments(email_id);`,
-			`CREATE INDEX IF NOT EXISTS idx_attachments_user_id ON attachments(user_id);`,
-			`CREATE INDEX IF NOT EXISTS idx_attachments_account_id ON attachments(account_id);`,
-			`CREATE INDEX IF NOT EXISTS idx_attachments_key ON attachments(key);`
-		]) {
-			await mailDb.prepare(sql).run();
-		}
+			mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_attachments_email_id ON attachments(email_id);`),
+			mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_attachments_user_id ON attachments(user_id);`),
+			mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_attachments_account_id ON attachments(account_id);`),
+			mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_attachments_key ON attachments(key);`),
 
-		await mailDb.prepare(`
-			CREATE TABLE IF NOT EXISTS object_deletion_queue (
+			mailDb.prepare(`CREATE TABLE IF NOT EXISTS object_deletion_queue (
 				id INTEGER PRIMARY KEY AUTOINCREMENT,
 				object_key TEXT NOT NULL,
 				user_id INTEGER NOT NULL DEFAULT 0,
@@ -2074,13 +2004,10 @@ const dbInit = {
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
 				UNIQUE(object_key, user_id)
 			)
-		`).run();
-		await mailDb.prepare(
-			`CREATE INDEX IF NOT EXISTS idx_object_deletion_queue_due ON object_deletion_queue(status, next_retry_at)`
-		).run();
+			`),
+			mailDb.prepare(`CREATE INDEX IF NOT EXISTS idx_object_deletion_queue_due ON object_deletion_queue(status, next_retry_at)`),
 
-		await mailDb.prepare(`
-			CREATE TABLE IF NOT EXISTS account (
+			mailDb.prepare(`CREATE TABLE IF NOT EXISTS account (
 				account_id INTEGER PRIMARY KEY AUTOINCREMENT,
 				email TEXT NOT NULL,
 				status INTEGER DEFAULT 0 NOT NULL,
@@ -2092,14 +2019,15 @@ const dbInit = {
 				sort INTEGER NOT NULL DEFAULT 0,
 				is_del INTEGER DEFAULT 0 NOT NULL
 			)
-		`).run();
+			`)
+		]);
 
 		// The reference index must wait for v3_33DB on a pre-existing attachments table.
 		await mailDb.prepare(ATTACHMENT_OBJECT_TABLE).run();
 
 		// 初始化用户与配置域表结构 (User DB)
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS user (
+		await userDb.batch([
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS user (
 				user_id INTEGER PRIMARY KEY AUTOINCREMENT,
 				email TEXT NOT NULL,
 				type INTEGER DEFAULT 1 NOT NULL,
@@ -2120,10 +2048,9 @@ const dbInit = {
 				deletion_status TEXT NOT NULL DEFAULT '',
 				custom_labels TEXT NOT NULL DEFAULT '${getDefaultUserLabelsString().replace(/'/g, "''")}'
 			)
-		`).run();
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS legal_acceptance (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS legal_acceptance (
 				id INTEGER PRIMARY KEY AUTOINCREMENT,
 				user_id INTEGER NOT NULL,
 				terms_version TEXT NOT NULL,
@@ -2131,11 +2058,10 @@ const dbInit = {
 				locale TEXT NOT NULL,
 				source_url TEXT NOT NULL
 			)
-		`).run();
-		await userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_legal_acceptance_user ON legal_acceptance(user_id)`).run();
+			`),
+			userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_legal_acceptance_user ON legal_acceptance(user_id)`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS setting (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS setting (
 				register INTEGER NOT NULL,
 				receive INTEGER NOT NULL,
 				add_email INTEGER NOT NULL,
@@ -2145,29 +2071,26 @@ const dbInit = {
 				register_verify INTEGER NOT NULL,
 				add_email_verify INTEGER NOT NULL
 			)
-		`).run();
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS setting_ext (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS setting_ext (
 				key TEXT PRIMARY KEY,
 				value TEXT NOT NULL
 			)
-		`).run();
+			`)
+		]);
 
-		try {
-			await userDb.prepare(`
-				INSERT INTO setting (
-					register, receive, add_email, many_email, title, auto_refresh, register_verify, add_email_verify
-				)
-				SELECT 0, 0, 0, 0, 'EpoCanvas Mail', 0, 1, 1
-				WHERE NOT EXISTS (SELECT 1 FROM setting)
-			`).run();
-		} catch (e) {
-			console.warn(e);
-		}
+		// 旧表即使为空，也必须先重命名刷新列，SQLite 才能解析下面的 INSERT。
+		await this.v2_7DB(c);
+		await userDb.batch([
+			userDb.prepare(`INSERT INTO setting (
+				register, receive, add_email, many_email, title, auto_refresh, register_verify, add_email_verify
+			)
+			SELECT 0, 0, 0, 0, 'EpoCanvas Mail', 0, 1, 1
+			WHERE NOT EXISTS (SELECT 1 FROM setting)
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS audit_log (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS audit_log (
 				id INTEGER PRIMARY KEY AUTOINCREMENT,
 				ticket_id TEXT,
 				user_id INTEGER,
@@ -2216,10 +2139,9 @@ const dbInit = {
 				original_decision_id TEXT,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP
 			)
-		`).run();
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS notification_outbox (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS notification_outbox (
 				id INTEGER PRIMARY KEY AUTOINCREMENT,
 				task_id TEXT NOT NULL UNIQUE,
 				case_id INTEGER,
@@ -2245,10 +2167,9 @@ const dbInit = {
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
 				update_time DATETIME DEFAULT CURRENT_TIMESTAMP
 			)
-		`).run();
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS audit_decision (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS audit_decision (
 				decision_id TEXT PRIMARY KEY,
 				case_id INTEGER NOT NULL,
 				expected_version INTEGER NOT NULL,
@@ -2260,10 +2181,9 @@ const dbInit = {
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
 				UNIQUE(case_id, expected_version)
 			)
-		`).run();
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS webhook_event (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS webhook_event (
 				event_id TEXT PRIMARY KEY,
 				provider TEXT NOT NULL,
 				event_type TEXT NOT NULL,
@@ -2272,19 +2192,17 @@ const dbInit = {
 				status TEXT NOT NULL DEFAULT 'processed',
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP
 			)
-		`).run();
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS audit_purge_batch (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS audit_purge_batch (
 				id TEXT PRIMARY KEY,
 				count INTEGER NOT NULL DEFAULT 0,
 				reason TEXT NOT NULL,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP
 			)
-		`).run();
+			`),
 
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS one_time_exchange_code (
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS one_time_exchange_code (
 				code_hash TEXT PRIMARY KEY,
 				user_id INTEGER NOT NULL,
 				email TEXT NOT NULL,
@@ -2294,14 +2212,13 @@ const dbInit = {
 				expires_at INTEGER NOT NULL,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP
 			)
-		`).run();
-		await userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_exchange_code_expires ON one_time_exchange_code(expires_at)`).run();
+			`),
+			userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_exchange_code_expires ON one_time_exchange_code(expires_at)`),
 
-		// OAuth 单次凭证（state / login exchange code / bind proof / provider authorization code）。
-		// token_hash 只保存 bearer token 的 SHA-256 摘要；消费依靠单条
-		// UPDATE ... WHERE consumed = 0 ... RETURNING 完成原子 CAS。
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS oauth_one_time_credential (
+			// OAuth 单次凭证（state / login exchange code / bind proof / provider authorization code）。
+			// token_hash 只保存 bearer token 的 SHA-256 摘要；消费依靠单条
+			// UPDATE ... WHERE consumed = 0 ... RETURNING 完成原子 CAS。
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS oauth_one_time_credential (
 				token_hash TEXT PRIMARY KEY,
 				purpose TEXT NOT NULL,
 				provider TEXT NOT NULL DEFAULT '',
@@ -2311,13 +2228,12 @@ const dbInit = {
 				expires_at INTEGER NOT NULL,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 			)
-		`).run();
-		await userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_oauth_otc_expires ON oauth_one_time_credential(expires_at)`).run();
+			`),
+			userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_oauth_otc_expires ON oauth_one_time_credential(expires_at)`),
 
-		// OAuth 绑定身份租约：同一身份同一时刻只允许一个绑定写入者；租约短时
-		// 有效，最终绑定在单条 UPDATE 中同时校验租约与未绑定状态。
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS oauth_bind_claim (
+			// OAuth 绑定身份租约：同一身份同一时刻只允许一个绑定写入者；租约短时
+			// 有效，最终绑定在单条 UPDATE 中同时校验租约与未绑定状态。
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS oauth_bind_claim (
 				oauth_user_id TEXT PRIMARY KEY,
 				claim_token TEXT NOT NULL,
 				email TEXT NOT NULL DEFAULT '',
@@ -2327,12 +2243,11 @@ const dbInit = {
 				expires_at INTEGER NOT NULL,
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 			)
-		`).run();
-		await userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_oauth_bind_claim_expires ON oauth_bind_claim(expires_at)`).run();
+			`),
+			userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_oauth_bind_claim_expires ON oauth_bind_claim(expires_at)`),
 
-		// 第三方身份绑定/解绑审计（仅事件元数据，不含任何一次性凭据或密钥）。
-		await userDb.prepare(`
-			CREATE TABLE IF NOT EXISTS oauth_identity_audit (
+			// 第三方身份绑定/解绑审计（仅事件元数据，不含任何一次性凭据或密钥）。
+			userDb.prepare(`CREATE TABLE IF NOT EXISTS oauth_identity_audit (
 				audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
 				user_id INTEGER NOT NULL,
 				event TEXT NOT NULL,
@@ -2344,12 +2259,9 @@ const dbInit = {
 				detail TEXT NOT NULL DEFAULT '',
 				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 			)
-		`).run();
-		await userDb.prepare(
-			`CREATE INDEX IF NOT EXISTS idx_oauth_identity_audit_user ON oauth_identity_audit(user_id, audit_id DESC)`
-		).run();
-		await userDb.prepare(`
-			CREATE TRIGGER IF NOT EXISTS trg_audit_decision_version_guard
+			`),
+			userDb.prepare(`CREATE INDEX IF NOT EXISTS idx_oauth_identity_audit_user ON oauth_identity_audit(user_id, audit_id DESC)`),
+			userDb.prepare(`CREATE TRIGGER IF NOT EXISTS trg_audit_decision_version_guard
 			BEFORE INSERT ON audit_decision
 			BEGIN
 				SELECT CASE
@@ -2365,14 +2277,11 @@ const dbInit = {
 					THEN RAISE(ABORT, 'Audit log status mismatch: case state changed or status invalid')
 				END;
 			END;
-		`).run();
-		await ensureAiBudgetSchema(c);
-		await ensureMailReliabilitySchema(c);
-		await ensureNoticeDeliverySchema(c);
-		await ensureAuthSecurityOperationSchema(c);
-		await ensureUserSessionTable(userDb);
-		await ensureSessionRevocationSchema(c);
-		await ensureStorageProbeHistory(c);
+			`)
+		]);
+
+		await install(ensureAiBudgetSchema, ensureMailReliabilitySchema, ensureNoticeDeliverySchema,
+			ensureAuthSecurityOperationSchema, ensureSessions, ensureSessionRevocationSchema, ensureStorageProbeHistory);
 	},
 
 	async receiveEmailToRecipient(c) {

@@ -39,7 +39,7 @@ import { mailSha256, normalizeMailAddress, assertMailRowSize, buildBoundedInsert
 import { mailTransactionGuard } from '../utils/mail-transaction.js';
 import mailOutboundService, { closeExternalUnknown, readSendStatus } from './mail-outbound-service.js';
 import { deliverLocalMail } from './mail-local-delivery-service.js';
-import mailLifecycleService from './mail-lifecycle-service.js';
+import mailLifecycleService, { MAIL_LIFECYCLE_LIMITS } from './mail-lifecycle-service.js';
 import { reserveInboundQuota } from './mail-reliability-service.js';
 import rateLimit from '../utils/rate-limit.js';
 import { RESERVED_SYSTEM_LABELS } from '../email/rule-engine.js';
@@ -61,8 +61,58 @@ function hasEncryptedFields(row) {
 	return emailCryptoUtils.ENCRYPTED_FIELDS.some(field => typeof row?.[field] === 'string' && row[field].startsWith(emailCryptoUtils.CIPHER_PREFIX));
 }
 
-function includesNeedle(value, needle) {
-	return String(value || '').toLowerCase().includes(String(needle || '').toLowerCase());
+// Parse quoted fields before flags so a literal such as subject:"is:spam"
+// cannot change the scope. Support both global:word and global: word.
+function parseMailSearch(input) {
+	const fields = {};
+	const flags = new Set();
+	const keyword = String(input ?? '').replace(/(?:^|\s)(global:)?(from|to|subject|subject_or_body|body|larger|smaller|before|after|label):(?:"([^"]+)"|(\S+))/ig,
+		(_, global, key, quoted, value) => {
+			if (global) flags.add('global:');
+			if (key.toLowerCase() === 'from' && value?.toLowerCase() === 'me') flags.add('is:sent');
+			else fields[key.toLowerCase()] = quoted || value;
+			return ' ';
+		}).replace(/(?:^|\s)global:/ig, () => {
+			flags.add('global:');
+			return ' ';
+		}).replace(/(?:^|\s)(is:sent|is:spam|is:trash|is:draft|hl:off|exact:true|case:true)(?=\s|$)/ig, (_, flag) => {
+			flags.add(flag.toLowerCase());
+			return ' ';
+		}).trim().replace(/\s+/g, ' ');
+	const scope = {
+		isGlobal: flags.has('global:'), isSent: flags.has('is:sent'),
+		isSpam: flags.has('is:spam'), isTrash: flags.has('is:trash')
+	};
+	return { fields, flags, keyword, scope };
+}
+
+// Share folder rules between page reads, the latest marker and incremental delivery.
+function folderConditions(folder, type, { isGlobal, isTrash, isSpam, isSent } = {}) {
+	const conditions = [];
+	if (folder === 'star') conditions.push(sql`EXISTS (SELECT 1 FROM star s WHERE s.email_id = email.email_id AND s.user_id = email.user_id)`);
+	if (!isGlobal || isTrash) conditions.push(eq(email.isDel, folder === 'trash' || isTrash ? 1 : 0));
+	if (isSpam || (!isGlobal && folder === 'spam')) conditions.push(eq(email.isSpam, 1));
+	else if (!isGlobal && !['trash', 'snoozed', 'all', 'star'].includes(folder)) conditions.push(eq(email.isSpam, 0));
+	if (!isGlobal && folder === 'snoozed') conditions.push(sql`${email.snoozedTime} IS NOT NULL`);
+	else if (!isGlobal && !['trash', 'spam', 'star'].includes(folder)) conditions.push(sql`(${email.snoozedTime} IS NULL OR ${email.isOfficial} = 1)`);
+	if (isSent) conditions.push(eq(email.type, emailConst.type.SEND));
+	else if (!isGlobal && folder === 'all') conditions.push(eq(email.type, emailConst.type.RECEIVE));
+	else if (!isGlobal && !folder && type !== undefined) conditions.push(eq(email.type, type));
+	return conditions;
+}
+
+function includesNeedle(value, needle, terms) {
+	let text = String(value ?? '');
+	if (!terms.caseSensitive) {
+		text = text.toLowerCase();
+		needle = needle.toLowerCase();
+	}
+	if (!terms.exact) return text.includes(needle);
+	const word = /[\p{L}\p{N}_]/u;
+	for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + 1)) {
+		if (!word.test(text[at - 1] || '') && !word.test(text[at + needle.length] || '')) return true;
+	}
+	return false;
 }
 
 /**
@@ -72,20 +122,180 @@ function includesNeedle(value, needle) {
  * the plaintext SQL path.
  */
 export function matchesContentSearch(row, terms) {
-	if (terms.subject && !includesNeedle(row.subject, terms.subject)) return false;
+	if (terms.from && !includesNeedle(row.sendEmail, terms.from, terms) && !includesNeedle(row.name, terms.from, terms)) return false;
+	if (terms.to && !includesNeedle(row.toEmail, terms.to, terms) && !includesNeedle(row.toName, terms.to, terms)) return false;
+	if (terms.subject && !includesNeedle(row.subject, terms.subject, terms)) return false;
 	if (terms.subjectOrBody
-		&& !includesNeedle(row.subject, terms.subjectOrBody)
-		&& !includesNeedle(row.text, terms.subjectOrBody)) return false;
-	if (terms.body && !includesNeedle(row.text, terms.body)) return false;
+		&& !includesNeedle(row.subject, terms.subjectOrBody, terms)
+		&& !includesNeedle(row.text, terms.subjectOrBody, terms)) return false;
+	if (terms.body && !includesNeedle(row.text, terms.body, terms)) return false;
 	if (terms.keyword) {
 		const keywordHit = ['subject', 'name', 'sendEmail', 'toEmail', 'text']
-			.some(field => includesNeedle(row[field], terms.keyword));
+			.some(field => includesNeedle(row[field], terms.keyword, terms));
 		if (!keywordHit) return false;
 	}
 	const visibleSize = String(row.text || '').length + String(row.content || '').length;
 	if (Number.isFinite(terms.sizeAtLeast) && visibleSize < terms.sizeAtLeast) return false;
 	if (Number.isFinite(terms.sizeAtMost) && visibleSize > terms.sizeAtMost) return false;
 	return true;
+}
+
+// D1 caps LIKE/GLOB patterns at 50 bytes including wildcards. A bound
+// substring also treats % and _ in addresses and search terms literally.
+function containsText(column, value) {
+	return sql`instr(lower(${column}), lower(${String(value)})) > 0`;
+}
+
+function mailboxRows(c, userId) {
+	// Older stores may have two star records for a single message. A join
+	// would duplicate that message and consume two positions in a cursor page.
+	const starId = sql`(SELECT s.star_id FROM star s WHERE s.email_id = email.email_id AND s.user_id = ${userId} ORDER BY s.star_id LIMIT 1)`;
+	return orm(c).select({ ...email, hasFileAttachments, starId })
+		.from(email).innerJoin(account, eq(account.accountId, email.accountId));
+}
+
+function mailMarker(row) {
+	if (!row) return null;
+	const { starId, hasFileAttachments, ...marker } = row;
+	return marker;
+}
+
+// One scope without a page cursor for the page, total, newest row and polling.
+async function mailboxSearch(c, params, userId, legacyLatest = false) {
+	let accountId = Number(params.accountId || 0);
+	let allReceive = Number(params.allReceive);
+	if (!Number.isSafeInteger(accountId) || accountId < 0) return null;
+	if (accountId) {
+		const row = await accountService.selectById(c, accountId);
+		if (!row || row.userId !== userId) return null;
+		if (Number.isNaN(allReceive)) allReceive = row.allReceive;
+	} else if (allReceive === 0 || (legacyLatest && Number.isNaN(allReceive))) {
+		const [row] = await accountService.list(c, { size: 1 }, userId);
+		if (!row) return null;
+		accountId = row.accountId;
+		if (Number.isNaN(allReceive)) allReceive = row.allReceive;
+	} else {
+		allReceive = 1;
+	}
+
+	const { fields, flags, keyword, scope } = parseMailSearch(params.keyword);
+	const { from, to, subject, subject_or_body: subjectOrBody, body, before, after, label } = fields;
+	const exact = flags.has('exact:true');
+	const caseSensitive = flags.has('case:true');
+	const strict = exact || caseSensitive;
+	const sizeAtLeast = Number.parseInt(fields.larger, 10);
+	const sizeAtMost = Number.parseInt(fields.smaller, 10);
+	const bySize = Number.isFinite(sizeAtLeast) || Number.isFinite(sizeAtMost);
+	const contentTerms = {
+		exact, caseSensitive, from: strict ? from : null, to: strict ? to : null,
+		subject, subjectOrBody, body, keyword, sizeAtLeast, sizeAtMost
+	};
+	const commonConditions = [eq(email.userId, userId), eq(account.userId, email.userId), eq(account.isDel, isDel.NORMAL)];
+	if (!allReceive) commonConditions.push(eq(email.accountId, accountId));
+	if (legacyLatest) {
+		commonConditions.push(eq(email.isDel, isDel.NORMAL), eq(email.type, emailConst.type.RECEIVE));
+	} else {
+		const folder = ['all', 'trash', 'spam', 'snoozed', 'star'].includes(params.folder) ? params.folder : undefined;
+		commonConditions.push(...folderConditions(folder, params.type ?? emailConst.type.RECEIVE, scope));
+	}
+	if (from) commonConditions.push(or(containsText(email.sendEmail, from), containsText(email.name, from)));
+	if (to) commonConditions.push(or(containsText(email.toEmail, to), containsText(email.toName, to)));
+	if (before) commonConditions.push(lt(email.createTime, before));
+	if (after) commonConditions.push(gt(email.createTime, after));
+	if (label) commonConditions.push(containsText(email.labels, JSON.stringify(label)));
+
+	const settingData = await settingService.query(c);
+	const hasContent = Boolean(subject || subjectOrBody || body || keyword || bySize);
+	let scanContent = strict && Boolean(hasContent || from || to);
+	if (hasContent && Number(settingData.allMailMode) !== 1) {
+		scanContent = true;
+	} else if (hasContent) {
+		// Mode 1 can contain ciphertext from before a mode switch. Never reject
+		// such candidates by comparing ciphertext to the requested visible text.
+		const predicates = [];
+		if (subject) predicates.push(containsText(email.subject, subject));
+		if (subjectOrBody) predicates.push(or(containsText(email.subject, subjectOrBody), containsText(email.text, subjectOrBody)));
+		if (body) predicates.push(containsText(email.text, body));
+		if (keyword) predicates.push(or(...[email.subject, email.name, email.sendEmail, email.toEmail, email.text]
+			.map(column => containsText(column, keyword))));
+		const length = sql`ifnull(length(${email.text}), 0) + ifnull(length(${email.content}), 0)`;
+		if (Number.isFinite(sizeAtLeast)) predicates.push(gte(length, sizeAtLeast));
+		if (Number.isFinite(sizeAtMost)) predicates.push(lte(length, sizeAtMost));
+		const prefix = emailCryptoUtils.CIPHER_PREFIX;
+		const columns = [];
+		if (subject || subjectOrBody || keyword) columns.push(email.subject);
+		if (body || subjectOrBody || keyword || bySize) columns.push(email.text);
+		if (bySize) columns.push(email.content);
+		const encrypted = or(...columns.map(column => sql`substr(${column}, 1, ${prefix.length}) = ${prefix}`));
+		if (!scanContent) {
+			scanContent = Boolean(await orm(c).select({ id: email.emailId }).from(email)
+				.innerJoin(account, eq(account.accountId, email.accountId))
+				.where(and(...commonConditions, encrypted)).limit(1).get());
+		}
+		commonConditions.push(scanContent ? or(and(...predicates), encrypted) : and(...predicates));
+	}
+	return { commonConditions, contentTerms, scanContent, accountId, settingData };
+}
+
+function pageSize(value) {
+	// SQLite treats LIMIT -1 as unlimited. Never let the caller disable paging.
+	const size = Number(value);
+	return Number.isInteger(size) && size > 0 ? Math.min(size, 50) : 20;
+}
+
+function adminMailVisibility(mode) {
+	const saved = ne(email.status, emailConst.status.SAVING);
+	if (Number(mode) === 1) return saved;
+	if (Number(mode) !== 0) return sql`0`;
+	return and(saved, or(eq(email.isSpam, 1), eq(email.isDel, isDel.DELETE), eq(email.status, emailConst.status.NOONE)));
+}
+
+// Do not mix user and mailbox bindings. The account belongs to MAIL_DB,
+// whereas the owner's login address belongs to USER_DB.
+async function adminMailConditions(c, params) {
+	const mode = Number((await settingService.query(c))?.allMailMode);
+	if (mode !== 0 && mode !== 1) return null;
+	const conditions = [adminMailVisibility(mode)];
+	const { type, name, subject, accountEmail, userEmail, keyword } = params;
+	if (type === 'send') conditions.push(eq(email.type, emailConst.type.SEND));
+	if (type === 'receive') conditions.push(eq(email.type, emailConst.type.RECEIVE));
+	if (type === 'delete') conditions.push(eq(email.isDel, isDel.DELETE));
+	if (type === 'noone') conditions.push(eq(email.status, emailConst.status.NOONE));
+	if (userEmail) {
+		const match = containsText(user.email, userEmail);
+		if (getUserDb(c) === getMailDb(c)) {
+			conditions.push(inArray(email.userId, userOrm(c).select({ id: user.userId }).from(user).where(match)));
+		} else {
+			// A JSON array uses one D1 binding even for more than 100 matches.
+			const { ids } = await userOrm(c).select({ ids: sql`json_group_array(${user.userId})` }).from(user).where(match).get();
+			if (ids === '[]') return null;
+			conditions.push(sql`${email.userId} IN (SELECT value FROM json_each(${ids}))`);
+		}
+	}
+	if (accountEmail) {
+		// Match the owning mailbox, not the correspondent on the other end.
+		const match = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(accountEmail)
+			? sql`${account.email} = ${accountEmail} COLLATE NOCASE` : containsText(account.email, accountEmail);
+		conditions.push(sql`EXISTS (SELECT 1 FROM account WHERE ${account.accountId} = ${email.accountId}
+			AND ${account.userId} = ${email.userId} AND ${match})`);
+	}
+	if (name) conditions.push(containsText(email.name, name));
+	if (subject) conditions.push(containsText(email.subject, subject));
+	if (keyword) conditions.push(or(...[email.name, email.subject, email.sendEmail, email.toEmail]
+		.map(column => containsText(column, keyword))));
+	return conditions;
+}
+
+async function addAdminOwners(c, list) {
+	const ids = [...new Set(list.map(row => row.userId).filter(Boolean))];
+	const owners = new Map();
+	if (ids.length) {
+		// Enrichment is optional, but resolving an actual filter above is not.
+		const rows = await userOrm(c).select({ userId: user.userId, email: user.email }).from(user)
+			.where(inArray(user.userId, ids)).all().catch(() => []);
+		for (const row of rows) owners.set(row.userId, row.email);
+	}
+	for (const row of list) row.userEmail = owners.get(row.userId) || '';
 }
 
 // On a shared D1 binding the mailbox and its current case decision belong
@@ -130,212 +340,13 @@ const emailService = {
 			}
 		}
 
-		let { emailId, type, accountId, size, timeSort, allReceive, folder, keyword } = params;
-
-		size = Number(size);
-		emailId = Number(emailId);
-		timeSort = Number(timeSort);
-		accountId = Number(accountId);
-		allReceive = Number(allReceive);
-
-		// SQLite treats LIMIT -1 as "no limit". Clamp both ends so a crafted
-		// negative size cannot dump the whole mailbox in one response.
-		if (!Number.isInteger(size) || size < 1) size = 20;
-		if (size > 50) {
-			size = 50;
-		}
-
-		const firstNewestPage = !emailId && !timeSort && !keyword;
-
-		if (accountId && !isNaN(accountId)) {
-			const accountRow = await accountService.selectById(c, accountId);
-			if (!accountRow || accountRow.userId !== userId) {
-				return { list: [], total: 0, latestEmail: null };
-			}
-			if (isNaN(allReceive)) {
-				allReceive = accountRow.allReceive;
-			}
-		} else if (isNaN(allReceive)) {
-			allReceive = 1;
-		}
-
-		const query = orm(c)
-			.select({
-				...email,
-				hasFileAttachments,
-				starId: star.starId
-			})
-			.from(email)
-			.leftJoin(
-				star,
-				and(
-					eq(star.emailId, email.emailId),
-					eq(star.userId, userId)
-				)
-			).leftJoin(
-				account,
-				eq(account.accountId, email.accountId)
-			)
-		let isGlobal = false;
-		let isSent = false;
-		let isSpam = false;
-		let isTrash = false;
-
-		let pFrom = null;
-		let pTo = null;
-		let pSubject = null;
-		let pSubjectOrBody = null;
-		let pBody = null;
-		let pSizeAtLeast = null;
-		let pSizeAtMost = null;
-		let pBefore = null;
-		let pAfter = null;
-		let pLabel = null;
-
-		if (keyword) {
-			isGlobal = /global:/i.test(keyword);
-			isSent = /is:sent/i.test(keyword) || /from:me/i.test(keyword);
-			isSpam = /is:spam/i.test(keyword);
-			isTrash = /is:trash/i.test(keyword);
-
-			const extractParam = (prefix) => {
-				const regex = new RegExp(prefix + ':("([^"]+)"|([^\\s]+))', 'i');
-				const match = keyword.match(regex);
-				if (match) {
-					keyword = keyword.replace(match[0], '');
-					return match[2] || match[3];
-				}
-				return null;
-			};
-
-			pFrom = extractParam('from');
-			pTo = extractParam('to');
-			pSubject = extractParam('subject');
-			pSubjectOrBody = extractParam('subject_or_body');
-			pBody = extractParam('body');
-			pSizeAtLeast = extractParam('larger');
-			pSizeAtMost = extractParam('smaller');
-			pBefore = extractParam('before');
-			pAfter = extractParam('after');
-			pLabel = extractParam('label');
-
-			keyword = keyword.replace(/global:/ig, '')
-				.replace(/is:sent/ig, '')
-				.replace(/from:me/ig, '')
-				.replace(/is:draft/ig, '') // drafts are local only, so we just strip it
-				.replace(/is:spam/ig, '')
-				.replace(/is:trash/ig, '')
-				.replace(/hl:off/ig, '')
-				.replace(/exact:true/ig, '')
-				.replace(/case:true/ig, '')
-				.trim();
-		}
-
-		const settingData = await settingService.query(c);
-		const contentSearchRequested = Boolean(pSubject || pSubjectOrBody || pBody || pSizeAtLeast || pSizeAtMost || keyword);
-		const encryptedSearch = contentSearchRequested && Number(settingData.allMailMode) !== 1;
-		const parsedSizeAtLeast = pSizeAtLeast === null ? NaN : parseInt(pSizeAtLeast, 10);
-		const parsedSizeAtMost = pSizeAtMost === null ? NaN : parseInt(pSizeAtMost, 10);
-		const contentTerms = {
-			subject: pSubject,
-			subjectOrBody: pSubjectOrBody,
-			body: pBody,
-			keyword: keyword || null,
-			sizeAtLeast: Number.isFinite(parsedSizeAtLeast) ? parsedSizeAtLeast : null,
-			sizeAtMost: Number.isFinite(parsedSizeAtMost) ? parsedSizeAtMost : null
-		};
-
-		const commonConditions = [
-			allReceive ? eq(1,1) : eq(email.accountId, accountId),
-			eq(email.userId, userId),
-			eq(account.isDel, isDel.NORMAL)
-		];
-
-		if (isGlobal) {
-			// global search searches everywhere except maybe we only enforce account/user constraints
-		} else {
-			commonConditions.push(folder === 'trash' ? eq(email.isDel, 1) : (isTrash ? eq(email.isDel, 1) : eq(email.isDel, 0)));
-			commonConditions.push(folder === 'spam' ? eq(email.isSpam, 1) : (isSpam ? eq(email.isSpam, 1) : (folder === 'trash' || folder === 'snoozed' || folder === 'all' ? eq(1,1) : eq(email.isSpam, 0))));
-			commonConditions.push(folder === 'snoozed' ? sql`snoozed_time IS NOT NULL` : (folder === 'trash' || folder === 'spam' ? eq(1,1) : sql`(snoozed_time IS NULL OR is_official = 1)`));
-			
-			if (isSent) {
-				const currentType = (folder === 'all' ? emailConst.type.RECEIVE : (type !== undefined ? type : emailConst.type.RECEIVE));
-				commonConditions.push(inArray(email.type, [currentType, emailConst.type.SEND]));
-			} else {
-				commonConditions.push((!folder && type !== undefined) ? eq(email.type, type) : (folder === 'all' ? eq(email.type, 0) : eq(1,1)));
-			}
-		}
-
-		if (pFrom) {
-			commonConditions.push(
-				or(like(email.sendEmail, '%'+ pFrom + '%'), like(email.name, '%'+ pFrom + '%'))
-			);
-		}
-		if (pTo) {
-			commonConditions.push(
-				or(like(email.toEmail, '%'+ pTo + '%'), like(email.toName, '%'+ pTo + '%'))
-			);
-		}
-		if (!encryptedSearch) {
-			if (pSubject) {
-				commonConditions.push(like(email.subject, '%'+ pSubject + '%'));
-			}
-			if (pSubjectOrBody) {
-				commonConditions.push(
-					or(like(email.subject, '%'+ pSubjectOrBody + '%'), like(email.text, '%'+ pSubjectOrBody + '%'))
-				);
-			}
-			if (pBody) {
-				commonConditions.push(like(email.text, '%'+ pBody + '%'));
-			}
-			if (pSizeAtLeast) {
-				commonConditions.push(sql`ifnull(length(text), 0) + ifnull(length(content), 0) >= ${parseInt(pSizeAtLeast)}`);
-			}
-			if (pSizeAtMost) {
-				commonConditions.push(sql`ifnull(length(text), 0) + ifnull(length(content), 0) <= ${parseInt(pSizeAtMost)}`);
-			}
-		}
-		if (pBefore) {
-			commonConditions.push(lt(email.createTime, pBefore));
-		}
-		if (pAfter) {
-			commonConditions.push(gt(email.createTime, pAfter));
-		}
-		if (pLabel) {
-			commonConditions.push(like(email.labels, '%"' + pLabel + '"%'));
-		}
-
-		if (!encryptedSearch && keyword) {
-			commonConditions.push(
-				or(
-					like(email.subject, '%'+ keyword + '%'),
-					like(email.name, '%'+ keyword + '%'),
-					like(email.sendEmail, '%'+ keyword + '%'),
-					like(email.toEmail, '%'+ keyword + '%'),
-					like(email.text, '%'+ keyword + '%')
-				)
-			);
-		}
-
-		const pageConditions = [...commonConditions];
-		if (emailId) pageConditions.push(timeSort ? gt(email.emailId, emailId) : lt(email.emailId, emailId));
-		const pageQuery = query.where(and(...pageConditions))
-			.orderBy(timeSort ? asc(email.emailId) : desc(email.emailId)).limit(size);
-		const totalQuery = orm(c).select({ total: count() }).from(email)
-			.innerJoin(account, eq(account.accountId, email.accountId))
-			.where(and(...commonConditions));
-
-		const latestEmailQuery = orm(c).select({ ...email }).from(email)
-			.innerJoin(account, eq(account.accountId, email.accountId))
-			.where(and(
-				eq(account.isDel, isDel.NORMAL),
-				allReceive ? eq(1,1) : eq(email.accountId, accountId),
-				eq(email.userId, userId),
-				folder === 'trash' ? eq(email.isDel, 1) : eq(email.isDel, 0),
-				folder === 'spam' ? eq(email.isSpam, 1) : (folder === 'trash' || folder === 'snoozed' || folder === 'all' ? eq(1,1) : eq(email.isSpam, 0)),
-				folder === 'snoozed' ? sql`snoozed_time IS NOT NULL` : (folder === 'trash' || folder === 'spam' ? eq(1,1) : sql`(snoozed_time IS NULL OR is_official = 1)`),
-				(!folder && type !== undefined) ? eq(email.type, type) : (folder === 'all' ? eq(email.type, 0) : eq(1,1))
-			)).orderBy(desc(email.emailId)).limit(1);
+		const scope = await mailboxSearch(c, params, userId);
+		if (!scope) return { list: [], total: 0, latestEmail: null };
+		const { commonConditions, contentTerms, scanContent, accountId, settingData } = scope;
+		const emailId = Number(params.emailId) || 0;
+		const timeSort = Number(params.timeSort) === 1;
+		const size = pageSize(params.size);
+		const firstNewestPage = !emailId && !timeSort;
 
 		const expireDays = settingData.welcomeExpireDays;
 		const expiredNotice = and(eq(email.userId, userId),
@@ -347,22 +358,24 @@ const emailService = {
 		let list;
 		let total;
 		let latestEmail;
-		let cryptoKey;
-		if (encryptedSearch) {
+		if (scanContent) {
 			if (expireDays > 0) await expireNotices();
-			cryptoKey = await emailCryptoUtils.getUserEmailCryptoKey(c.env, userId);
-			const scanned = await this.searchEncryptedEmails(c, {
+			({ list, total, latestEmail } = await this.searchEncryptedEmails(c, {
 				commonConditions, contentTerms, timeSort, emailId: emailId || (timeSort ? 0 : Number.MAX_SAFE_INTEGER),
-				size, userId, cryptoKey
-			});
-			list = scanned.list;
-			total = scanned.total;
-			latestEmail = await latestEmailQuery.get();
+				size, userId, countTotal: !emailId || String(params.countTotal) !== '0'
+			}));
 		} else {
-			// The page and exact total share one D1 read transaction. With no search
-			// terms or cursor the descending page already contains the newest row.
+			// Cursor and sort apply to the page only. The total and newest marker
+			// must still cover the entire search, including on an empty final page.
+			const cursor = emailId ? (timeSort ? gt(email.emailId, emailId) : lt(email.emailId, emailId)) : undefined;
+			const pageQuery = mailboxRows(c, userId).where(and(...commonConditions, cursor))
+				.orderBy(timeSort ? asc(email.emailId) : desc(email.emailId)).limit(size);
+			const totalQuery = orm(c).select({ total: count() }).from(email)
+				.innerJoin(account, eq(account.accountId, email.accountId)).where(and(...commonConditions));
 			const queries = [pageQuery, totalQuery];
-			if (!firstNewestPage) queries.push(latestEmailQuery);
+			if (!firstNewestPage) queries.push(orm(c).select({ ...email }).from(email)
+				.innerJoin(account, eq(account.accountId, email.accountId)).where(and(...commonConditions))
+				.orderBy(desc(email.emailId)).limit(1));
 			// Probe the sparse official-mail index in the same read batch. Most
 			// requests have nothing to expire and can stay entirely read-only.
 			const checkExpiry = expireDays > 0;
@@ -372,22 +385,15 @@ const emailService = {
 				results = await orm(c).batch(queries);
 			}
 			const [rows, totals] = results;
-			const latest = firstNewestPage ? null : results[2];
 			list = rows;
 			total = totals[0].total;
-			latestEmail = latest?.[0];
-			if (userId && list.some(hasEncryptedFields)) {
-				cryptoKey = await emailCryptoUtils.getEmailRecordKey(c.env, userId, firstNewestPage ? list : [...list, latestEmail]);
-				list = await emailCryptoUtils.decryptEmailList(list, cryptoKey);
+			latestEmail = firstNewestPage ? null : results[2][0];
+			if (userId && (list.some(hasEncryptedFields) || hasEncryptedFields(latestEmail))) {
+				const key = await emailCryptoUtils.getEmailRecordKey(c.env, userId, [...list, latestEmail]);
+				list = await emailCryptoUtils.decryptEmailList(list, key);
+				if (hasEncryptedFields(latestEmail)) latestEmail = await emailCryptoUtils.decryptEmailRecord(latestEmail, key);
 			}
-			if (firstNewestPage && list.length) {
-				const { starId, hasFileAttachments, ...newest } = list[0];
-				latestEmail = newest;
-			}
-		}
-		if (!firstNewestPage && userId && hasEncryptedFields(latestEmail)) {
-			cryptoKey ??= await emailCryptoUtils.getEmailRecordKey(c.env, userId, [latestEmail]);
-			latestEmail = await emailCryptoUtils.decryptEmailRecord(latestEmail, cryptoKey);
+			if (firstNewestPage) latestEmail = mailMarker(list[0]);
 		}
 
 		list = list.map(item => {
@@ -416,55 +422,69 @@ const emailService = {
 		return { list, total, latestEmail };
 	},
 
-	/**
-	 * Bounded decrypted search for encrypted mail modes. SQL LIKE cannot see
-	 * visible subject/text once AES-GCM is applied, so scan only the rows that
-	 * already satisfy every plaintext filter, decrypt them in batches, and
-	 * apply the same AND semantics to both the page and its total.
-	 */
-	async searchEncryptedEmails(c, { commonConditions, contentTerms, timeSort, emailId, size, userId, cryptoKey }) {
-		let cursor = timeSort ? 0 : Number.MAX_SAFE_INTEGER;
-		let scanned = 0;
-		let total = 0;
-		const list = [];
-		// The exact total may require scanning beyond a full page. Those rows
-		// only need fields that participate in the requested content predicates.
-		const countFields = { emailId: email.emailId };
+	// Scan only the fields needed to decide membership. Neither a nonmatching
+	// encrypted body nor a plaintext batch should force a key for a subject search.
+	async searchEncryptedEmails(c, { commonConditions, contentTerms, timeSort, emailId, size, userId, countTotal = true, includeMarker = true }) {
+		const fields = { emailId: email.emailId };
 		const bySize = Number.isFinite(contentTerms.sizeAtLeast) || Number.isFinite(contentTerms.sizeAtMost);
-		if (contentTerms.subject || contentTerms.subjectOrBody || contentTerms.keyword) countFields.subject = email.subject;
-		if (contentTerms.body || contentTerms.subjectOrBody || contentTerms.keyword || bySize) countFields.text = email.text;
-		if (bySize) countFields.content = email.content;
-		if (contentTerms.keyword) Object.assign(countFields, { name: email.name, sendEmail: email.sendEmail, toEmail: email.toEmail });
-		while (scanned < ENCRYPTED_SEARCH_MAX_ROWS) {
-			const conditions = [
-				...commonConditions,
-				timeSort ? gt(email.emailId, cursor) : lt(email.emailId, cursor)
-			];
-			const rows = await orm(c)
-				.select(list.length === size ? countFields : { ...email, hasFileAttachments, starId: star.starId })
-				.from(email)
-				.leftJoin(star, and(eq(star.emailId, email.emailId), eq(star.userId, userId)))
-				.leftJoin(account, eq(account.accountId, email.accountId))
-				.where(and(...conditions))
-				.orderBy(timeSort ? asc(email.emailId) : desc(email.emailId))
-				.limit(ENCRYPTED_SEARCH_BATCH)
-				.all();
-			if (!rows.length) break;
-			const decrypted = await emailCryptoUtils.decryptEmailList(rows, cryptoKey);
-			for (const row of decrypted) {
-				scanned++;
-				cursor = row.emailId;
-				if (!matchesContentSearch(row, contentTerms)) continue;
-				total++;
-				const afterCursor = timeSort ? row.emailId > emailId : row.emailId < emailId;
-				if (afterCursor && list.length < size) list.push(row);
+		if (contentTerms.subject || contentTerms.subjectOrBody || contentTerms.keyword) fields.subject = email.subject;
+		if (contentTerms.body || contentTerms.subjectOrBody || contentTerms.keyword || bySize) fields.text = email.text;
+		if (bySize) fields.content = email.content;
+		if (contentTerms.keyword || contentTerms.from) Object.assign(fields, { name: email.name, sendEmail: email.sendEmail });
+		if (contentTerms.keyword || contentTerms.to) Object.assign(fields, { toEmail: email.toEmail, toName: email.toName });
+
+		// The formats of later batches are unknown. Load the complete ring once,
+		// only upon seeing ciphertext, and share it with this request's page/marker.
+		let key;
+		const decrypt = async rows => {
+			if (!key && rows.some(hasEncryptedFields)) key = await emailCryptoUtils.getUserEmailCryptoKey(c.env, userId);
+			return emailCryptoUtils.decryptEmailList(rows, key);
+		};
+		const scan = async (ascending, cursor, wanted, countAll) => {
+			let scanned = 0;
+			let total = 0;
+			let newest = 0;
+			const ids = [];
+			while (scanned < ENCRYPTED_SEARCH_MAX_ROWS) {
+				const remaining = ENCRYPTED_SEARCH_MAX_ROWS - scanned;
+				const limit = Math.min(remaining, !countAll && !scanned ? wanted : ENCRYPTED_SEARCH_BATCH);
+				const rows = await orm(c).select(fields).from(email)
+					.innerJoin(account, eq(account.accountId, email.accountId))
+					.where(and(...commonConditions, ascending ? gt(email.emailId, cursor) : lt(email.emailId, cursor)))
+					.orderBy(ascending ? asc(email.emailId) : desc(email.emailId))
+					.limit(limit + (limit === remaining ? 1 : 0)).all();
+				if (rows.length > remaining) throw new BizError('Search is too broad; narrow the filters', 400, 'search_too_broad');
+				if (!rows.length) break;
+				scanned += rows.length;
+				cursor = rows.at(-1).emailId;
+				for (const row of await decrypt(rows)) {
+					if (hasEncryptedFields(row) || !matchesContentSearch(row, contentTerms)) continue;
+					total++;
+					newest = Math.max(newest, row.emailId);
+					if (countAll && !(ascending ? row.emailId > emailId : row.emailId < emailId)) continue;
+					if (ids.length < wanted) ids.push(row.emailId);
+				}
+				if (rows.length < limit || (!countAll && ids.length === wanted)) break;
 			}
-			if (rows.length < ENCRYPTED_SEARCH_BATCH) break;
-		}
-		if (scanned >= ENCRYPTED_SEARCH_MAX_ROWS) {
-			throw new BizError('Search is too broad; narrow the filters', 400, 'search_too_broad');
-		}
-		return { list, total };
+			return { ids, total, newest };
+		};
+
+		// Legacy pages need an exact total. Cursor-only pages start at the cursor
+		// and probe just the newest match separately; polls need no marker at all.
+		const start = timeSort ? 0 : Number.MAX_SAFE_INTEGER;
+		const page = await scan(timeSort, countTotal ? start : emailId, size, countTotal);
+		let newest = includeMarker ? page.newest : 0;
+		if (includeMarker && !countTotal) newest = (await scan(false, Number.MAX_SAFE_INTEGER, 1, false)).newest;
+		const ids = new Set(page.ids);
+		if (newest) ids.add(newest);
+		const rows = ids.size ? await mailboxRows(c, userId)
+			.where(and(...commonConditions, inArray(email.emailId, [...ids]))).all() : [];
+		const visible = rows.some(hasEncryptedFields) ? await decrypt(rows) : rows;
+		const byId = new Map(visible.map(row => [row.emailId, row]));
+		return {
+			list: page.ids.map(id => byId.get(id)).filter(Boolean), total: countTotal ? page.total : null,
+			latestEmail: mailMarker(byId.get(newest))
+		};
 	},
 
 	async delete(c, params, userId) {
@@ -572,7 +592,7 @@ const emailService = {
 		const reportCategory = (typeof params.reportCategory === 'string' ? params.reportCategory : 'spam').trim().slice(0, 64) || 'spam';
 		const reportReason = (typeof params.reportReason === 'string' ? params.reportReason : '').trim().slice(0, 2000);
 		const emailIdList = Array.isArray(emailIds) ? emailIds.map(Number) : String(emailIds).split(',').map(Number);
-		if (emailIdList.length === 0) return;
+		if (emailIdList.length === 0) return [];
 
 		await rateLimit.check(c, { scope: 'report-spam', limit: 30, windowSeconds: 3600, subject: `user:${userId}` });
 
@@ -588,7 +608,7 @@ const emailService = {
 			}
 		}
 
-		if (senders.length === 0) return;
+		if (senders.length === 0) return emailRows;
 
 		// 3. Update user's personal customLabels
 		const userRow = await userOrm(c).select().from(user).where(eq(user.userId, userId)).get();
@@ -752,6 +772,7 @@ const emailService = {
 		} catch (auditErr) {
 			console.warn('reportSpam audit_log report failed:', auditErr.message);
 		}
+		return emailRows;
 	},
 
 	async updateLabels(c, params, userId) {
@@ -1968,62 +1989,32 @@ const emailService = {
 	},
 
 	async latest(c, params, userId) {
-		let { emailId, accountId, allReceive } = params;
-		emailId = Number(emailId) || 0;
-		accountId = Number(accountId);
-		allReceive = Number(allReceive);
-
-		if (accountId && !isNaN(accountId)) {
-			const accountRow = await accountService.selectById(c, accountId);
-			if (!accountRow || accountRow.userId !== userId) {
-				return [];
-			}
-			if (isNaN(allReceive)) {
-				allReceive = accountRow.allReceive;
-			}
-		} else if (isNaN(allReceive)) {
-			const myAccounts = await accountService.list(c, { size: 1 }, userId);
-			const accountRow = Array.isArray(myAccounts) ? myAccounts[0] : null;
-			if (!accountRow) {
-				return [];
-			}
-			allReceive = accountRow.allReceive;
-			accountId = accountRow.accountId;
+		const incremental = String(params.incremental) === '1';
+		const legacy = !incremental && !params.keyword && !params.folder && params.type == null;
+		const scope = await mailboxSearch(c, params, userId, legacy);
+		if (!scope) return [];
+		const { commonConditions, contentTerms, scanContent, settingData } = scope;
+		const cursor = Number(params.emailId) || 0;
+		commonConditions.push(gt(email.emailId, cursor));
+		let list;
+		if (scanContent) {
+			({ list } = await this.searchEncryptedEmails(c, {
+				commonConditions, contentTerms, timeSort: incremental, emailId: incremental ? cursor : Number.MAX_SAFE_INTEGER,
+				size: 20, userId, countTotal: false, includeMarker: false
+			}));
 		} else {
-			const myAccounts = await accountService.list(c, { size: 1 }, userId);
-			const firstAccount = Array.isArray(myAccounts) ? myAccounts[0] : null;
-			if (!firstAccount) {
-				return [];
+			list = await mailboxRows(c, userId).where(and(...commonConditions))
+				.orderBy(incremental ? asc(email.emailId) : desc(email.emailId)).limit(20).all();
+			if (userId && list.some(hasEncryptedFields)) {
+				const key = await emailCryptoUtils.getEmailRecordKey(c.env, userId, list);
+				list = await emailCryptoUtils.decryptEmailList(list, key);
 			}
-			accountId = firstAccount.accountId;
 		}
-
-		let list = await orm(c).select({...email}).from(email)
-			.leftJoin(
-				account,
-				eq(account.accountId, email.accountId)
-			)
-			.where(
-				and(
-					gt(email.emailId, emailId),
-					eq(email.userId, userId),
-					eq(email.isDel, isDel.NORMAL),
-					eq(account.isDel, isDel.NORMAL),
-					allReceive ? eq(1,1) : eq(email.accountId, accountId),
-					eq(email.type, emailConst.type.RECEIVE)
-				))
-			.orderBy(desc(email.emailId))
-			.limit(20);
-
+		// Read the nearest unseen IDs first, preserving newest-first wire order.
+		if (incremental) list.reverse();
 		await this.emailAddAtt(c, list);
-
-		if (userId && list.some(hasEncryptedFields)) {
-			const cryptoKey = await emailCryptoUtils.getEmailRecordKey(c.env, userId, list);
-			list = await emailCryptoUtils.decryptEmailList(list, cryptoKey);
-		}
-
-		const settingData = await settingService.query(c);
 		list.forEach(item => {
+			item.isStar = item.starId != null ? 1 : 0;
 			const isOfficial = isOfficialEmailRow(item);
 			if (isOfficial) {
 				item.isOfficial = 1;
@@ -2041,9 +2032,7 @@ const emailService = {
 	},
 
 	async physicsDelete(c, params) {
-		const { emailIds } = params;
-		const ids = Array.isArray(emailIds) ? emailIds : String(emailIds || '').split(',');
-		return await mailLifecycleService.cascadeDeleteSystemEmails(c, ids);
+		return mailLifecycleService.deleteConfirmedMail(c, params.targets);
 	},
 
 	async physicsDeleteUserIds(c, userIds) {
@@ -2347,235 +2336,39 @@ const emailService = {
 	},
 
 	async allList(c, params) {
-
-		let { emailId, size, name, subject, accountEmail, userEmail, type, timeSort } = params;
-
-		size = Number(size);
-
-		emailId = Number(emailId);
-		timeSort = Number(timeSort);
-
-		if (!Number.isInteger(size) || size < 1) size = 20;
-		if (size > 50) {
-			size = 50;
-		}
-
-		if (!emailId) {
-
-			if (timeSort) {
-				emailId = 0;
-			} else {
-				emailId = 9999999999;
-			}
-
-		}
-
-		const conditions = [];
-
-		if (type === 'send') {
-			conditions.push(eq(email.type, emailConst.type.SEND));
-		}
-
-		if (type === 'receive') {
-			conditions.push(eq(email.type, emailConst.type.RECEIVE));
-		}
-
-		if (type === 'delete') {
-			conditions.push(eq(email.isDel, isDel.DELETE));
-		}
-
-		if (type === 'noone') {
-			conditions.push(eq(email.status, emailConst.status.NOONE));
-		}
-
-		if (userEmail) {
-			conditions.push(sql`${user.email} COLLATE NOCASE LIKE ${'%'+ userEmail + '%'}`);
-		}
-
-		if (accountEmail) {
-			conditions.push(
-				or(
-					sql`${email.toEmail} COLLATE NOCASE LIKE ${'%'+ accountEmail + '%'}`,
-					sql`${email.sendEmail} COLLATE NOCASE LIKE ${'%'+ accountEmail + '%'}`,
-				)
-			)
-		}
-
-		if (name) {
-			conditions.push(sql`${email.name} COLLATE NOCASE LIKE ${'%'+ name + '%'}`);
-		}
-
-		if (subject) {
-			conditions.push(sql`${email.subject} COLLATE NOCASE LIKE ${'%'+ subject + '%'}`);
-		}
-
-		// keyword = free-text search (no $-prefix), OR across name + subject + sendEmail
-		if (params.keyword) {
-			const kw = '%' + params.keyword + '%';
-			conditions.push(
-				or(
-					sql`${email.name} COLLATE NOCASE LIKE ${kw}`,
-					sql`${email.subject} COLLATE NOCASE LIKE ${kw}`,
-					sql`${email.sendEmail} COLLATE NOCASE LIKE ${kw}`,
-					sql`${email.toEmail} COLLATE NOCASE LIKE ${kw}`,
-				)
-			);
-		}
-
-		// Privacy mode filtering:
-		// Mode 1 (allMailMode === 1): Admin sees all emails (plaintext)
-		// Mode 0 (allMailMode === 0): Admin only sees spam / deleted / noone emails (plaintext in mode 0)
-		// Mode 2 (allMailMode === 2): Admin strictly forbidden from listing/viewing any user emails
-		const settingRow = await settingService.query(c);
-		const mode = Number(settingRow?.allMailMode);
-		if (mode === 2) {
-			return { list: [], total: 0, latestEmail: { emailId: 0, accountId: 0, userId: 0 } };
-		}
-		if (mode === 0) {
-			conditions.push(
-				or(
-					eq(email.isSpam, 1),
-					eq(email.isDel, isDel.DELETE),
-					eq(email.status, emailConst.status.NOONE)
-				)
-			);
-		}
-
-		conditions.push(ne(email.status, emailConst.status.SAVING));
-
-		const countConditions = [...conditions];
-
-		if (timeSort) {
-			conditions.unshift(gt(email.emailId, emailId));
-		} else {
-			conditions.unshift(lt(email.emailId, emailId));
-		}
-
-		const query = orm(c).select()
-			.from(email)
-			.where(and(...conditions));
-
-		const queryCount = orm(c).select({ total: count() })
-			.from(email)
-			.where(and(...countConditions));
-
-		if (timeSort) {
-			query.orderBy(asc(email.emailId));
-		} else {
-			query.orderBy(desc(email.emailId));
-		}
-
-		const listQuery = query.limit(size).all();
-		const totalQuery = queryCount.get();
-		
-		const latestConditions = [
-			eq(email.type, emailConst.type.RECEIVE),
-			ne(email.status, emailConst.status.SAVING)
+		const emptyMarker = { emailId: 0, accountId: 0, userId: 0 };
+		const conditions = await adminMailConditions(c, params);
+		if (!conditions) return { list: [], total: 0, latestEmail: emptyMarker };
+		const emailId = Number(params.emailId) || 0;
+		const ascending = Number(params.timeSort) === 1;
+		const cursor = emailId ? (ascending ? gt(email.emailId, emailId) : lt(email.emailId, emailId)) : undefined;
+		const queries = [
+			orm(c).select().from(email).where(and(...conditions, cursor))
+				.orderBy(ascending ? asc(email.emailId) : desc(email.emailId)).limit(pageSize(params.size)),
+			orm(c).select({ total: count() }).from(email).where(and(...conditions))
 		];
-		if (mode === 0) {
-			latestConditions.push(
-				or(
-					eq(email.isSpam, 1),
-					eq(email.isDel, isDel.DELETE),
-					eq(email.status, emailConst.status.NOONE)
-				)
-			);
-		} else if (mode === 2) {
-			latestConditions.push(
-				eq(email.status, emailConst.status.NOONE)
-			);
-		}
-
-		const latestEmailQuery = orm(c).select().from(email)
-			.where(and(...latestConditions))
-			.orderBy(desc(email.emailId)).limit(1).get();
-
-		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
-
-		const userIds = [...new Set(list.map(item => item.userId).filter(Boolean))];
-		if (userIds.length > 0) {
-			try {
-				const userList = await userOrm(c).select({ userId: user.userId, email: user.email }).from(user).where(inArray(user.userId, userIds)).all();
-				const userMap = new Map(userList.map(u => [u.userId, u.email]));
-				list.forEach(item => {
-					item.userEmail = userMap.get(item.userId) || '';
-				});
-			} catch (e) {
-				list.forEach(item => {
-					item.userEmail = '';
-				});
-			}
-		} else {
-			list.forEach(item => {
-				item.userEmail = '';
-			});
-		}
-
+		if (emailId || ascending) queries.push(orm(c).select().from(email)
+			.where(and(...conditions)).orderBy(desc(email.emailId)).limit(1));
+		const [list, totals, markers] = await orm(c).batch(queries);
+		const latestEmail = mailMarker((markers || list)[0]) || emptyMarker;
+		await addAdminOwners(c, list);
 		await this.emailAddAtt(c, list);
-
 		await hashUtils.addEmailHashes(list, c.env.jwt_secret, item => item.userId || 0);
-
-		if (!latestEmail) {
-			latestEmail = {
-				emailId: 0,
-				accountId: 0,
-				userId: 0,
-			}
-		}
-
-		return { list: list, total: totalRow.total, latestEmail };
+		return { list, total: totals[0].total, latestEmail };
 	},
 
 	async allEmailLatest(c, params) {
-
-		const { emailId } = params;
-		const settingRow = await settingService.query(c);
-		const mode = Number(settingRow?.allMailMode);
-		if (mode === 2) {
-			return [];
-		}
-
-		const conditions = [
-			gt(email.emailId, emailId),
-			eq(email.type, emailConst.type.RECEIVE),
-			ne(email.status, emailConst.status.SAVING)
-		];
-		if (mode === 0) {
-			conditions.push(
-				or(
-					eq(email.isSpam, 1),
-					eq(email.isDel, isDel.DELETE),
-					eq(email.status, emailConst.status.NOONE)
-				)
-			);
-		}
-
-		let list = await orm(c).select().from(email)
-			.where(and(...conditions))
-			.orderBy(desc(email.emailId))
-			.limit(20);
-
-		const userIds = [...new Set(list.map(item => item.userId).filter(Boolean))];
-		if (userIds.length > 0) {
-			try {
-				const userList = await userOrm(c).select({ userId: user.userId, email: user.email }).from(user).where(inArray(user.userId, userIds)).all();
-				const userMap = new Map(userList.map(u => [u.userId, u.email]));
-				list.forEach(item => {
-					item.userEmail = userMap.get(item.userId) || '';
-				});
-			} catch (e) {
-				list.forEach(item => {
-					item.userEmail = '';
-				});
-			}
-		} else {
-			list.forEach(item => {
-				item.userEmail = '';
-			});
-		}
-
+		const incremental = String(params.incremental) === '1';
+		// Older callers without a query poll received mail only.
+		const filters = params.type || params.userEmail || params.accountEmail || params.keyword || params.name || params.subject;
+		const conditions = await adminMailConditions(c, filters ? params : { ...params, type: 'receive' });
+		if (!conditions) return [];
+		const list = await orm(c).select().from(email)
+			.where(and(...conditions, gt(email.emailId, Number(params.emailId) || 0)))
+			.orderBy(incremental ? asc(email.emailId) : desc(email.emailId)).limit(20).all();
+		if (incremental) list.reverse();
+		await addAdminOwners(c, list);
 		await this.emailAddAtt(c, list);
-
 		return list;
 	},
 
@@ -2621,52 +2414,32 @@ const emailService = {
 			AND NOT EXISTS (SELECT 1 FROM account WHERE account_id = e.account_id)`).run();
 	},
 
-	async batchDelete(c, params) {
-		let { sendName, sendEmail, toEmail, subject, startTime, endTime, type  } = params
-
-		let right = type === 'left' || type === 'include'
-		let left = type === 'include'
-
-		const conditions = []
-
-		if (sendName) {
-			conditions.push(like(email.name,`${left ? '%' : ''}${sendName}${right ? '%' : ''}`))
+	async previewBatchDelete(c, params) {
+		const { sendName, sendEmail, toEmail, subject, startTime, endTime, type } = params;
+		const conditions = [];
+		for (const [column, value] of [[email.name, sendName], [email.subject, subject], [email.sendEmail, sendEmail], [email.toEmail, toEmail]]) {
+			if (!value) continue;
+			// An underscore in a mailbox is literal, not permission to match another owner.
+			const position = sql`instr(lower(${column}), lower(${value}))`;
+			if (type === 'include') conditions.push(sql`${position} > 0`);
+			else if (type === 'left') conditions.push(sql`${position} = 1`);
+			else conditions.push(sql`${column} = ${value} COLLATE NOCASE`);
 		}
-
-		if (subject) {
-			conditions.push(like(email.subject,`${left ? '%' : ''}${subject}${right ? '%' : ''}`))
-		}
-
-		if (sendEmail) {
-			conditions.push(like(email.sendEmail,`${left ? '%' : ''}${sendEmail}${right ? '%' : ''}`))
-		}
-
-		if (toEmail) {
-			conditions.push(like(email.toEmail,`${left ? '%' : ''}${toEmail}${right ? '%' : ''}`))
-		}
-
 		if (startTime && endTime) {
-			conditions.push(gte(email.createTime,`${startTime}`))
-			conditions.push(lte(email.createTime,`${endTime}`))
+			conditions.push(gte(email.createTime, startTime), lt(email.createTime, endTime));
 		}
+		if (!conditions.length) return [];
+		conditions.push(adminMailVisibility((await settingService.query(c))?.allMailMode));
 
-		if (conditions.length === 0) {
-			return;
+		// Do not expose message bodies or re-run a filter when the user confirms.
+		const targets = await orm(c).select({
+			emailId: email.emailId, userId: email.userId, accountId: email.accountId, accountEmail: account.email
+		}).from(email).leftJoin(account, and(eq(email.accountId, account.accountId), eq(email.userId, account.userId)))
+			.where(and(...conditions)).orderBy(desc(email.emailId)).limit(MAIL_LIFECYCLE_LIMITS.adminTargets + 1).all();
+		if (targets.length > MAIL_LIFECYCLE_LIMITS.adminTargets) {
+			throw new BizError('Too many selected emails', 400, 'mail_lifecycle_selection_limit');
 		}
-
-		const emailIdsRow = await orm(c).select({emailId: email.emailId}).from(email).where(conditions.length > 1 ? and(...conditions) : conditions[0]).all();
-
-		const emailIds = emailIdsRow.map(row => row.emailId);
-
-		if (emailIds.length === 0){
-			return;
-		}
-
-		// Delete exactly this snapshot through the lifecycle transaction. Never
-		// re-evaluate the dynamic filter after the attachment snapshot: a message
-		// that arrived in between would otherwise lose its parent row without its
-		// attachment/object cleanup.
-		return await mailLifecycleService.cascadeDeleteSystemEmails(c, emailIds);
+		return targets;
 	},
 
 	async read(c, params, userId) {

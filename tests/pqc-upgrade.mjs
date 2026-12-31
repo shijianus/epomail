@@ -14,11 +14,11 @@ const inventory = await readFile(new URL('../doc/release/pqc-attachment-inventor
 const workerRequire = createRequire(new URL('../mail-worker/package.json', import.meta.url));
 const { Miniflare, NoOpLog } = createRequire(workerRequire.resolve('wrangler'))('miniflare');
 const [previous, candidate, compatible, ...extra] = process.argv.slice(2);
-if (!previous || !candidate || extra.length) throw new Error('Usage: node tests/pqc-upgrade.mjs <pre-A1 index.js> <current index.js> [A1 reader index.js]');
+if (!previous || !candidate || !compatible || extra.length) throw new Error('Usage: node tests/pqc-upgrade.mjs <pre-A1 index.js> <current index.js> <A1 reader index.js>');
 const before = await readFile(previous, 'utf8');
 const after = await readFile(candidate, 'utf8');
-const reader = compatible && await readFile(compatible, 'utf8');
-if (reader) assert.ok(reader !== before && reader !== after, 'use a distinct compatibility bundle');
+const reader = await readFile(compatible, 'utf8');
+assert.ok(before && after && reader && new Set([before, after, reader]).size === 3, 'use three distinct nonempty bundles');
 const secret = () => randomBytes(32).toString('base64url');
 
 async function withWorker(script, state, dual, bindings, run) {
@@ -74,7 +74,25 @@ async function schema({ mail, users }) {
 		assert.equal(await users.prepare("SELECT name FROM sqlite_master WHERE name IN ('attachments','attachment_object')").first(), null);
 		assert.equal(await mail.prepare("SELECT name FROM sqlite_master WHERE name IN ('role','user')").first(), null);
 	}
-	return { columns, indexes };
+	// PRAGMA table_info does not describe CHECKs. Test the effective rule even
+	// when an interrupted ALTER left a plain object_ref column in the snapshot.
+	const guards = (await mail.prepare(`SELECT name,sql FROM sqlite_master WHERE type='trigger'
+		AND tbl_name='attachments' AND name GLOB 'trg_attachment_reference_*' ORDER BY name`).all()).results;
+	assert.deepEqual(guards.map(row => row.name), ['trg_attachment_reference_insert', 'trg_attachment_reference_update']);
+	const key = `attachments/${randomUUID()}`;
+	const insert = mail.prepare('INSERT INTO attachments(user_id,email_id,account_id,key,storage_format,object_ref) VALUES(0,0,0,?,?,?)');
+	try {
+		await insert.bind(key, 'legacy', null).run();
+		for (const [format, ref] of [['legacy', randomUUID()], ['aead_v1', null], ['aead_v1', ''], ['aead_v1', 'x'.repeat(129)]]) {
+			await assert.rejects(insert.bind(key, format, ref).run(), /Invalid attachment reference/);
+			await assert.rejects(mail.prepare('UPDATE attachments SET storage_format=?,object_ref=? WHERE key=?')
+				.bind(format, ref, key).run(), /Invalid attachment reference/);
+		}
+		assert.equal(await mail.prepare("SELECT COUNT(*) AS n FROM attachments WHERE key=? AND storage_format='legacy' AND object_ref IS NULL").bind(key).first('n'), 1);
+	} finally {
+		await mail.prepare('DELETE FROM attachments WHERE key=?').bind(key).run();
+	}
+	return { columns, indexes, guards };
 }
 
 async function bootstrap({ mail, users }, admin) {
@@ -121,13 +139,11 @@ async function protectedRestore(directory, dual, bindings, owner, legacyUrl, leg
 	});
 	const copy = join(directory, 'protected');
 	await cp(state, copy, { recursive: true, force: false, errorOnExist: true });
-	if (reader) {
-		// Roll back code only, never the schema or keys. Do not run the old initializer.
-		await withWorker(reader, copy, dual, readable, async ({ download }) => {
-			assert.ok((await download(legacyUrl)).equals(legacyBytes), 'older reader: legacy');
-			assert.ok((await download(url)).equals(plaintext), 'older reader: protected');
-		});
-	}
+	// Roll back code only, never the schema or keys. Do not run the old initializer.
+	await withWorker(reader, copy, dual, readable, async ({ download }) => {
+		assert.ok((await download(legacyUrl)).equals(legacyBytes), 'older reader: legacy');
+		assert.ok((await download(url)).equals(plaintext), 'older reader: protected');
+	});
 	const missing = { ...bindings, attachment_keyring: JSON.stringify([registry[0]]) };
 	await withWorker(after, copy, dual, missing, async ({ download }) => {
 		await download(url, 404);
@@ -214,5 +230,5 @@ for (const mode of ['single', 'dual']) {
 		await assert.rejects(stat(directory), { code: 'ENOENT' });
 	}
 	console.log(`D01 ${mode}: clean install, restored and partial upgrades, concurrent init, replay, legacy and protected downloads, inventory, missing key and cleanup passed`);
-	if (reader) console.log(`D02 ${mode}: both formats read with earlier A1 bundle`);
+	console.log(`D02 ${mode}: both formats read with earlier A1 bundle`);
 }

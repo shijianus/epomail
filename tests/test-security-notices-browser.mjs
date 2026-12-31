@@ -18,17 +18,22 @@ await withLocalMailBrowser({ enablePatIssuance: true }, async page => {
     const created = await api('my/apiTokens', {
       method: 'POST', body: JSON.stringify({ name: 'Isolated browser test', scopes: ['emails:read'], expiresInDays: 1 })
     });
-    if (!created.id || !created.token) throw new Error('Missing one-time PAT');
-    const listed = await api('my/apiTokens');
-    if (!listed.some(row => row.id === created.id) || listed.some(row => row.token || row.tokenHash)) throw new Error('Unsafe token metadata');
-    const fresh = (await list()).filter(row => !existing.has(row.emailId) && /PAT/i.test(row.subject));
-    if (fresh.length !== 1) throw new Error('Expected one new PAT security email');
-    const detail = await api('email/get?emailId=' + fresh[0].emailId);
-    if (detail.isOfficial !== 1 || detail.sendEmail !== 'announcement@epocanvas.com') throw new Error('Invalid notice provenance');
-    if ((detail.text + detail.content).includes(created.token)) throw new Error('PAT in email');
-    await api('my/apiTokens/' + encodeURIComponent(created.id), { method: 'DELETE' });
-    if ((await api('my/apiTokens')).some(row => row.id === created.id)) throw new Error('Token not revoked');
-    return detail.subject;
+    try {
+      if (!created.id || !created.token) throw new Error('Missing one-time PAT');
+      const listed = await api('my/apiTokens');
+      if (!listed.some(row => row.id === created.id) || listed.some(row => row.token || row.tokenHash)) throw new Error('Unsafe token metadata');
+      const fresh = (await list()).filter(row => !existing.has(row.emailId) && /PAT/i.test(row.subject));
+      if (fresh.length !== 1) throw new Error('Expected one new PAT security email');
+      const detail = await api('email/get?emailId=' + fresh[0].emailId);
+      if (detail.isOfficial !== 1 || detail.sendEmail !== 'announcement@epocanvas.com') throw new Error('Invalid notice provenance');
+      if ((detail.text + detail.content).includes(created.token)) throw new Error('PAT in email');
+      return detail.subject;
+    } finally {
+      if (created?.id) {
+        await api('my/apiTokens/' + encodeURIComponent(created.id), { method: 'DELETE' });
+        if ((await api('my/apiTokens')).some(row => row.id === created.id)) throw new Error('Token not revoked');
+      }
+    }
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText(subject, { exact: true }).first().click();

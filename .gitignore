@@ -41,6 +41,9 @@ mail-worker/worker-configuration.d.ts
 .vitest.out
 .audit-*.json
 .tmp-*
+/.audit-worker-dry-run/
+# Local design archives are not application or release inputs.
+/archieves/
 
 # AI Assistant and Skills
 .agent/

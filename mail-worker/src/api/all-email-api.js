@@ -4,6 +4,7 @@ import result from '../model/result';
 import userContext from '../security/user-context';
 import { isAdminUser } from '../utils/admin-utils';
 import BizError from '../error/biz-error';
+import { readJsonObject } from '../utils/request-body.js';
 
 app.get('/allEmail/list', async (c) => {
 	const data = await emailService.allList(c, c.req.query());
@@ -25,15 +26,18 @@ app.post('/allEmail/outbound/resolve', async (c) => {
 	return c.json(result.ok(data));
 })
 
-app.delete('/allEmail/delete', async (c) => {
-	const list = await emailService.physicsDelete(c, c.req.query());
-	return c.json(result.ok(list));
-})
+app.get('/allEmail/batchDelete', async (c) => {
+	c.header('Cache-Control', 'private, no-store');
+	return c.json(result.ok(await emailService.previewBatchDelete(c, c.req.query())));
+});
 
-app.delete('/allEmail/batchDelete', async (c) => {
-	await emailService.batchDelete(c, c.req.query());
-	return c.json(result.ok());
-})
+// Both entry points commit only the exact IDs and owners shown at confirmation.
+const deleteConfirmed = async (c) => {
+	const rows = await emailService.physicsDelete(c, await readJsonObject(c));
+	return c.json(result.mailChanges(rows));
+};
+app.delete('/allEmail/delete', deleteConfirmed);
+app.delete('/allEmail/batchDelete', deleteConfirmed);
 
 app.get('/allEmail/latest', async (c) => {
 	const list = await emailService.allEmailLatest(c, c.req.query());

@@ -50,6 +50,15 @@ export async function transportChecksToday(c, now = new Date()) {
 	return { day, ...counts, coverage: known ? counts.H / known : null, unknownRate: total ? counts.U / total : null };
 }
 
+export function transportRetentionDue(event, env) {
+	if (event?.cron === '0 16 * * *') return true;
+	// Staging has a single five-minute cron slot. Only run this maintenance
+	// task at 16:00 UTC, independently of the other nightly jobs.
+	if (env.ENVIRONMENT !== 'staging' || event?.cron !== '*/5 * * * *' || !Number.isFinite(event.scheduledTime)) return false;
+	const time = new Date(event.scheduledTime);
+	return time.getUTCHours() === 16 && time.getUTCMinutes() === 0;
+}
+
 export async function purgeTransportChecks(c, now = new Date()) {
 	// Keep today and the previous 29 UTC days, even after sampling is disabled.
 	const firstDay = new Date(now.getTime() - 29 * 86400000).toISOString().slice(0, 10);
