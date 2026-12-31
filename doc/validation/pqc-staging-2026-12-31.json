@@ -1,0 +1,70 @@
+{
+  "schema": "epomail.pqc.staging.v1",
+  "sourceCommit": "314014bafcc6d38193c57e1a93aab026df1a6ac3",
+  "observedAt": "2026-12-31T09:14:29.026Z",
+  "environment": "staging",
+  "worker": "epomail-staging",
+  "productionChanged": false,
+  "versionBefore": "323e1f5e-7d00-42ad-9d30-0708cd5f14b0",
+  "migration": {
+    "database": "epomail-staging-db",
+    "bookmarkBefore": "00002ddf-00000000-00005152-bd7b89d6dbe869b1b20b09d4aa3f4670",
+    "bookmarkAfter": "00002ddf-00000006-00005152-431d02c3c07fa9a83708d9b34b13485a",
+    "sqlSha256": "671ca7f619fb2338e5106b8418fa0244ce8715aa657c113c83bf1497239fc027",
+    "columns": [
+      "att_id",
+      "user_id",
+      "email_id",
+      "account_id",
+      "key",
+      "filename",
+      "mime_type",
+      "size",
+      "disposition",
+      "related",
+      "content_id",
+      "encoding",
+      "create_time",
+      "status",
+      "type",
+      "storage_format",
+      "object_ref"
+    ],
+    "guardsAndIndexes": [
+      {
+        "name": "attachment_object",
+        "type": "table"
+      },
+      {
+        "name": "trg_attachment_reference_insert",
+        "type": "trigger"
+      },
+      {
+        "name": "trg_attachment_reference_update",
+        "type": "trigger"
+      },
+      {
+        "name": "idx_attachments_object_ref",
+        "type": "index"
+      },
+      {
+        "name": "idx_attachment_object_active",
+        "type": "index"
+      },
+      {
+        "name": "idx_attachment_object_cleanup",
+        "type": "index"
+      },
+      {
+        "name": "idx_attachment_object_kid",
+        "type": "index"
+      }
+    ],
+    "invalidReferences": 0,
+    "protectedGenerations": 0
+  },
+  "deployment": {
+    "status": "PENDING"
+  },
+  "authenticatedAcceptance": "DEFERRED_MISSING_CREDENTIALS"
+}

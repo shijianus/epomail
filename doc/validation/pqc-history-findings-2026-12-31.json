@@ -1,0 +1,96 @@
+{
+  "scanner": "gitleaks",
+  "version": "8.24.3",
+  "scope": "all local Git refs",
+  "sourceCommit": "314014bafcc6d38193c57e1a93aab026df1a6ac3",
+  "redacted": true,
+  "exitCode": 1,
+  "reviewedPublicTlsOccurrences": 2,
+  "unresolvedCount": 12,
+  "findings": [
+    {
+      "rule": "generic-api-key",
+      "file": "tests/test-oauth-sso-full-stack.mjs",
+      "line": 83,
+      "commit": "e5b1b7a0995da18f06395b68604f626a20dfe21d",
+      "fingerprint": "e5b1b7a0995da18f06395b68604f626a20dfe21d:tests/test-oauth-sso-full-stack.mjs:generic-api-key:83"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "tests/test-oauth-sso-full-stack.mjs",
+      "line": 107,
+      "commit": "e5b1b7a0995da18f06395b68604f626a20dfe21d",
+      "fingerprint": "e5b1b7a0995da18f06395b68604f626a20dfe21d:tests/test-oauth-sso-full-stack.mjs:generic-api-key:107"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "tests/test-2fa-try-another-way-and-stepup-e2e.mjs",
+      "line": 158,
+      "commit": "5befa4ef2b63d7ded6901ef49aefaa2ccdd66a83",
+      "fingerprint": "5befa4ef2b63d7ded6901ef49aefaa2ccdd66a83:tests/test-2fa-try-another-way-and-stepup-e2e.mjs:generic-api-key:158"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "tests/test-security-hardening-evidence.mjs",
+      "line": 86,
+      "commit": "7ee3a66d5fb17c44983ff2b7f35534d82c815524",
+      "fingerprint": "7ee3a66d5fb17c44983ff2b7f35534d82c815524:tests/test-security-hardening-evidence.mjs:generic-api-key:86"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "tests/test-totp-login-ui-e2e.mjs",
+      "line": 68,
+      "commit": "b0251537e0a56b7d3b80f794ce79ff839871f945",
+      "fingerprint": "b0251537e0a56b7d3b80f794ce79ff839871f945:tests/test-totp-login-ui-e2e.mjs:generic-api-key:68"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "tests/test-totp-security.mjs",
+      "line": 29,
+      "commit": "83d0fecc1b80d97322dff518ca4c34181d7fdbae",
+      "fingerprint": "83d0fecc1b80d97322dff518ca4c34181d7fdbae:tests/test-totp-security.mjs:generic-api-key:29"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "mail-worker/test-mailjet.js",
+      "line": 2,
+      "commit": "9554b59902f5e12de78cac18ab8cc7f8eb223d76",
+      "fingerprint": "9554b59902f5e12de78cac18ab8cc7f8eb223d76:mail-worker/test-mailjet.js:generic-api-key:2"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "mail-worker/test-mailjet.js",
+      "line": 2,
+      "commit": "a2217fd8cb8aecdd4e86330e54fb43df99e4caaf",
+      "fingerprint": "a2217fd8cb8aecdd4e86330e54fb43df99e4caaf:mail-worker/test-mailjet.js:generic-api-key:2"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "mail-worker/wrangler-test.toml",
+      "line": 42,
+      "commit": "2136d541570f855fe40c1c58a9dcd2e6c223b4ea",
+      "fingerprint": "2136d541570f855fe40c1c58a9dcd2e6c223b4ea:mail-worker/wrangler-test.toml:generic-api-key:42"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "mail-worker/wrangler-dev.toml",
+      "line": 44,
+      "commit": "2136d541570f855fe40c1c58a9dcd2e6c223b4ea",
+      "fingerprint": "2136d541570f855fe40c1c58a9dcd2e6c223b4ea:mail-worker/wrangler-dev.toml:generic-api-key:44"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "mail-worker/wrangler-dev.toml",
+      "line": 44,
+      "commit": "2bbb582e19b8a1aca410767a5b5c52ae5d7f4423",
+      "fingerprint": "2bbb582e19b8a1aca410767a5b5c52ae5d7f4423:mail-worker/wrangler-dev.toml:generic-api-key:44"
+    },
+    {
+      "rule": "generic-api-key",
+      "file": "mail-worker/wrangler-test.toml",
+      "line": 42,
+      "commit": "2bbb582e19b8a1aca410767a5b5c52ae5d7f4423",
+      "fingerprint": "2bbb582e19b8a1aca410767a5b5c52ae5d7f4423:mail-worker/wrangler-test.toml:generic-api-key:42"
+    }
+  ]
+}
