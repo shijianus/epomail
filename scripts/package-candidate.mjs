@@ -62,7 +62,9 @@ function canonicalMap(filename) {
       if (url.username || url.password || url.search) throw new Error('Unexpected credentials or query in source-map URL');
       return source;
     }
-    if (/^[a-z][\w+.-]*:/i.test(source)) throw new Error('Unexpected source-map URL scheme');
+    // Wrangler can emit a native absolute drive path on Windows. It must
+    // still pass sourcePath's checkout containment and realpath checks.
+    if (/^[a-z][\w+.-]*:/i.test(source) && !path.isAbsolute(source)) throw new Error('Unexpected source-map URL scheme');
     const relative = path.relative(root, sourcePath(path.resolve(sourceBase, source)));
     if (!insideCheckout(relative)) {
       throw new Error('Worker source map refers outside the candidate checkout');

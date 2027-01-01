@@ -113,25 +113,25 @@ enabled = true
 # --------------------------------------------------------------------------------------
 [[env.staging.d1_databases]]
 binding = "USER_DB"
-database_name = "epomail-staging-db"
-database_id = "c3a49885-603e-4387-b4df-82a1117e963a"
+database_name = "epomail-staging-pqc-20270101"
+database_id = "508d7025-d5d1-4cbb-a149-5e2337bedb1d"
 
 [[env.staging.d1_databases]]
 binding = "MAIL_DB"
-database_name = "epomail-staging-db"
-database_id = "c3a49885-603e-4387-b4df-82a1117e963a"
+database_name = "epomail-staging-pqc-20270101"
+database_id = "508d7025-d5d1-4cbb-a149-5e2337bedb1d"
 
 [[env.staging.d1_databases]]
 binding = "db"
-database_name = "epomail-staging-db"
-database_id = "c3a49885-603e-4387-b4df-82a1117e963a"
+database_name = "epomail-staging-pqc-20270101"
+database_id = "508d7025-d5d1-4cbb-a149-5e2337bedb1d"
 
 # --------------------------------------------------------------------------------------
 # Staging 独立 KV 命名空间绑定 (严格物理隔离，禁止复用生产环境KV命名空间)
 # --------------------------------------------------------------------------------------
 [[env.staging.kv_namespaces]]
 binding = "kv"
-id = "c5a59d7cfc6a4091b792238ec569e315"
+id = "08196b1a74864d0784897caaef74cf57"
 
 # AI 绑定 (用于测试文本与规则智能研判)
 [env.staging.ai]

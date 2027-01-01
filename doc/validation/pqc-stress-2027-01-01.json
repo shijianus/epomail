@@ -1,0 +1,3677 @@
+{
+  "schema": "epomail.backend-stress.v1",
+  "startedAt": "2027-01-01T13:14:55.193Z",
+  "finishedAt": "2027-01-01T13:20:09.665Z",
+  "gitSha": "4f4e8891c24e7b55d56c274bd5945d45a869b79d",
+  "testedWorker": {
+    "mode": "source-checkout",
+    "sourceSha": "4f4e8891c24e7b55d56c274bd5945d45a869b79d"
+  },
+  "environment": {
+    "localOnly": true,
+    "host": "127.0.0.1",
+    "egressBlockedByHarness": true,
+    "providerCalls": "not-measured",
+    "browser": false,
+    "deployment": false
+  },
+  "limits": {
+    "maxConcurrency": 32,
+    "maxRequestsPerStage": 57601,
+    "maxStageMs": 1800000,
+    "maxTotalMs": 1920000,
+    "requestTimeoutMs": 8000,
+    "shutdownGraceMs": 1000
+  },
+  "configuration": {
+    "soakMs": 120000,
+    "profile": "limited-beta"
+  },
+  "stages": [
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:17:35.247Z",
+      "name": "baseline",
+      "concurrency": 1,
+      "ratePerSecond": 2,
+      "durationMs": 10000,
+      "maxRequests": 30,
+      "startedAt": 1798809445233,
+      "finishedAt": 1798809455242,
+      "elapsedMs": 10009,
+      "schedulingMs": 10008.565,
+      "drainMs": 1,
+      "stageCompleted": true,
+      "scheduledRequests": 20,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0205,
+        "waitingForConcurrencyMs": 1033
+      },
+      "ignoredAbort": 0,
+      "stopReason": "stage_deadline",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 20,
+        "diagnostics": [],
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 20,
+          "p50": 28.2,
+          "p95": 138.49,
+          "p99": 195.33
+        },
+        "throughputPerSecond": 2,
+        "elapsedMs": 10008.43,
+        "statusCounts": {
+          "200": 18,
+          "403": 2
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 38.07,
+            "p95": 41.23,
+            "p99": 41.51
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "sidebar": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 14.98,
+            "p95": 22.45,
+            "p99": 23.11
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "search": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 19.89,
+            "p95": 20.67,
+            "p99": 20.73
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "account": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 13.34,
+            "p95": 20.49,
+            "p99": 21.13
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "detail": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 53.32,
+            "p95": 53.65,
+            "p99": 53.68
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-internal": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 101.15,
+            "p95": 123.86,
+            "p99": 125.88
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-replay": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 172.15,
+            "p95": 205.81,
+            "p99": 208.8
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-external-disabled": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 2,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 40.39,
+            "p95": 60.95,
+            "p99": 62.78
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "403": 2
+          }
+        }
+      },
+      "plannedRequests": 20,
+      "sampleFloor": 15,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:17:45.030Z",
+      "name": "ramp-1",
+      "concurrency": 1,
+      "ratePerSecond": 4,
+      "durationMs": 10000,
+      "maxRequests": 40,
+      "startedAt": 1798809455247,
+      "finishedAt": 1798809465029,
+      "elapsedMs": 9782,
+      "schedulingMs": 9764.49,
+      "drainMs": 17,
+      "stageCompleted": true,
+      "scheduledRequests": 40,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0212,
+        "waitingForConcurrencyMs": 2450
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 40,
+        "diagnostics": [],
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 40,
+          "p50": 35.45,
+          "p95": 188.07,
+          "p99": 209.06
+        },
+        "throughputPerSecond": 4.09,
+        "elapsedMs": 9781.52,
+        "statusCounts": {
+          "200": 35,
+          "403": 5
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 32.16,
+            "p95": 67.58,
+            "p99": 74.17
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "sidebar": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 16.84,
+            "p95": 18.27,
+            "p99": 18.48
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "search": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 47.67,
+            "p95": 58.19,
+            "p99": 59.83
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "account": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 17.61,
+            "p95": 127.8,
+            "p99": 141.85
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "detail": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 36.29,
+            "p95": 93,
+            "p99": 103.43
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-internal": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 90.61,
+            "p95": 136.72,
+            "p99": 143.67
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-replay": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 187.02,
+            "p95": 209.37,
+            "p99": 209.63
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-external-disabled": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 5,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 15.86,
+            "p95": 49.01,
+            "p99": 54.81
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "403": 5
+          }
+        }
+      },
+      "plannedRequests": 40,
+      "sampleFloor": 30,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:17:54.978Z",
+      "name": "ramp-2",
+      "concurrency": 2,
+      "ratePerSecond": 8,
+      "durationMs": 10000,
+      "maxRequests": 80,
+      "startedAt": 1798809465030,
+      "finishedAt": 1798809474977,
+      "elapsedMs": 9947,
+      "schedulingMs": 9882.228,
+      "drainMs": 65,
+      "stageCompleted": true,
+      "scheduledRequests": 80,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0413,
+        "waitingForConcurrencyMs": 403
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 80,
+        "diagnostics": [],
+        "success": 70,
+        "expected4xx": 10,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 80,
+          "p50": 22.56,
+          "p95": 156.22,
+          "p99": 236.87
+        },
+        "throughputPerSecond": 8.04,
+        "elapsedMs": 9946.88,
+        "statusCounts": {
+          "200": 70,
+          "403": 10
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 21.69,
+            "p95": 52.65,
+            "p99": 55.41
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "sidebar": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 13.82,
+            "p95": 19.71,
+            "p99": 21.38
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "search": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 18.39,
+            "p95": 60.78,
+            "p99": 86.03
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "account": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 13.53,
+            "p95": 36.83,
+            "p99": 50.7
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "detail": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 33.08,
+            "p95": 56.41,
+            "p99": 60.93
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "send-internal": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 77.45,
+            "p95": 146.08,
+            "p99": 183.64
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "send-replay": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 122.99,
+            "p95": 305.93,
+            "p99": 379.04
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "send-external-disabled": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 10,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 25.14,
+            "p95": 117.18,
+            "p99": 167.11
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "403": 10
+          }
+        }
+      },
+      "plannedRequests": 80,
+      "sampleFloor": 60,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:18:05.000Z",
+      "name": "ramp-4",
+      "concurrency": 4,
+      "ratePerSecond": 16,
+      "durationMs": 10000,
+      "maxRequests": 160,
+      "startedAt": 1798809474978,
+      "finishedAt": 1798809484999,
+      "elapsedMs": 10021,
+      "schedulingMs": 9949.242,
+      "drainMs": 72,
+      "stageCompleted": true,
+      "scheduledRequests": 160,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0651,
+        "waitingForConcurrencyMs": 121
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 160,
+        "diagnostics": [],
+        "success": 140,
+        "expected4xx": 20,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 160,
+          "p50": 31.77,
+          "p95": 172.88,
+          "p99": 237.23
+        },
+        "throughputPerSecond": 15.97,
+        "elapsedMs": 10020.77,
+        "statusCounts": {
+          "200": 140,
+          "403": 20
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 26.75,
+            "p95": 67.65,
+            "p99": 131.05
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "sidebar": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 12.38,
+            "p95": 57.19,
+            "p99": 75.5
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "search": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 22.19,
+            "p95": 28.85,
+            "p99": 50.28
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "account": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 12.72,
+            "p95": 33.26,
+            "p99": 34.73
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "detail": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 32.89,
+            "p95": 56.25,
+            "p99": 207.13
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "send-internal": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 147.22,
+            "p95": 189.29,
+            "p99": 222.68
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "send-external-disabled": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 20,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 38.48,
+            "p95": 70.51,
+            "p99": 100.96
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "403": 20
+          }
+        },
+        "send-replay": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 159.57,
+            "p95": 233.3,
+            "p99": 253.96
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        }
+      },
+      "plannedRequests": 160,
+      "sampleFloor": 120,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:18:09.900Z",
+      "name": "burst",
+      "concurrency": 4,
+      "ratePerSecond": 8,
+      "durationMs": 5000,
+      "maxRequests": 40,
+      "startedAt": 1798809485000,
+      "finishedAt": 1798809489900,
+      "elapsedMs": 4900,
+      "schedulingMs": 4882.637,
+      "drainMs": 17,
+      "stageCompleted": true,
+      "scheduledRequests": 40,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0244,
+        "waitingForConcurrencyMs": 0
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 40,
+        "diagnostics": [],
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 40,
+          "p50": 25.23,
+          "p95": 121.03,
+          "p99": 159.1
+        },
+        "throughputPerSecond": 8.16,
+        "elapsedMs": 4899.99,
+        "statusCounts": {
+          "200": 35,
+          "403": 5
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 22.41,
+            "p95": 24.93,
+            "p99": 25.37
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "sidebar": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 12.25,
+            "p95": 16.63,
+            "p99": 17.49
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "search": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 25.25,
+            "p95": 38.79,
+            "p99": 41.42
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "account": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 12.35,
+            "p95": 13.31,
+            "p99": 13.37
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "detail": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 31.36,
+            "p95": 36.93,
+            "p99": 37.27
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-internal": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 71.68,
+            "p95": 75.18,
+            "p99": 75.46
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-external-disabled": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 5,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 16.71,
+            "p95": 28.2,
+            "p99": 30.35
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "403": 5
+          }
+        },
+        "send-replay": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 120.32,
+            "p95": 166.74,
+            "p99": 173.18
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        }
+      },
+      "plannedRequests": 40,
+      "sampleFloor": 30,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:18:19.910Z",
+      "name": "recovery",
+      "concurrency": 2,
+      "ratePerSecond": 2,
+      "durationMs": 10000,
+      "maxRequests": 30,
+      "startedAt": 1798809489901,
+      "finishedAt": 1798809499910,
+      "elapsedMs": 10009,
+      "schedulingMs": 10009.376,
+      "drainMs": 0,
+      "stageCompleted": true,
+      "scheduledRequests": 20,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0061,
+        "waitingForConcurrencyMs": 0
+      },
+      "ignoredAbort": 0,
+      "stopReason": "stage_deadline",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 20,
+        "diagnostics": [],
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 20,
+          "p50": 22.64,
+          "p95": 136.45,
+          "p99": 190.53
+        },
+        "throughputPerSecond": 2,
+        "elapsedMs": 10009.44,
+        "statusCounts": {
+          "200": 18,
+          "403": 2
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 22.23,
+            "p95": 22.96,
+            "p99": 23.03
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "sidebar": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 13.69,
+            "p95": 16.25,
+            "p99": 16.48
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "search": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 32.04,
+            "p95": 186.84,
+            "p99": 200.6
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "account": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 16.24,
+            "p95": 17.05,
+            "p99": 17.12
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "detail": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 32.87,
+            "p95": 32.98,
+            "p99": 32.99
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-internal": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 74.72,
+            "p95": 74.8,
+            "p99": 74.81
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-replay": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 129.74,
+            "p95": 132.58,
+            "p99": 132.83
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-external-disabled": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 2,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 15.23,
+            "p95": 15.79,
+            "p99": 15.84
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "403": 2
+          }
+        }
+      },
+      "plannedRequests": 20,
+      "sampleFloor": 15,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:20:05.896Z",
+      "name": "soak",
+      "concurrency": 4,
+      "ratePerSecond": 8,
+      "durationMs": 120000,
+      "maxRequests": 961,
+      "startedAt": 1798809499910,
+      "finishedAt": 1798809605894,
+      "elapsedMs": 105984,
+      "schedulingMs": 105981.054,
+      "drainMs": 3,
+      "stageCompleted": false,
+      "scheduledRequests": 817,
+      "firstFailure": {
+        "reason": "transport_error",
+        "requestNumber": 814,
+        "kind": "send-replay",
+        "method": "POST",
+        "endpoint": "/api/email/send",
+        "subrequest": 1,
+        "stageElapsedMs": 105981,
+        "operationElapsedMs": 4220,
+        "status": null,
+        "code": null,
+        "transportCode": "UND_ERR_SOCKET"
+      },
+      "driver": {
+        "eventLoopUtilization": 0.0228,
+        "waitingForConcurrencyMs": 11215
+      },
+      "ignoredAbort": 0,
+      "stopReason": "transport_error",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 817,
+        "diagnostics": [],
+        "success": 712,
+        "expected4xx": 101,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 3,
+        "timeout": 0,
+        "transportError": 1,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 814,
+          "p50": 24.64,
+          "p95": 169.87,
+          "p99": 483.3
+        },
+        "throughputPerSecond": 7.71,
+        "elapsedMs": 105984.22,
+        "statusCounts": {
+          "200": 712,
+          "403": 101
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 103,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 1,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 18.06,
+            "p95": 96.86,
+            "p99": 127.9
+          },
+          "throughputPerSecond": 0.97,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "sidebar": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 11.39,
+            "p95": 106.13,
+            "p99": 141.63
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "search": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 24.3,
+            "p95": 108.16,
+            "p99": 130.47
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "account": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 11.77,
+            "p95": 107.79,
+            "p99": 157.59
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "send-internal": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 101,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 1,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 101,
+            "p50": 65.45,
+            "p95": 232.2,
+            "p99": 384.06
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 101
+          }
+        },
+        "send-external-disabled": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 101,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 1,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 101,
+            "p50": 14.27,
+            "p95": 164.82,
+            "p99": 254.6
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "403": 101
+          }
+        },
+        "detail": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 29.96,
+            "p95": 318.26,
+            "p99": 511.36
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "send-replay": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 101,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 1,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 117.47,
+            "p95": 481.24,
+            "p99": 4184.23
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 101
+          }
+        }
+      },
+      "plannedRequests": 960,
+      "sampleFloor": 720,
+      "sampleRatio": 0.851
+    }
+  ],
+  "slo": null,
+  "log": [
+    {
+      "event": "stack-started",
+      "at": "2027-01-01T13:17:16.299Z",
+      "host": "127.0.0.1",
+      "port": 61665
+    },
+    {
+      "event": "fixture-ready",
+      "at": "2027-01-01T13:17:25.231Z",
+      "role": {
+        "name": "Local stress 1798809442083-147608-a7605fd7",
+        "roleId": 7,
+        "sendCount": 10000,
+        "storageQuotaMb": 64
+      },
+      "quota": "positive-finite",
+      "egress": "blocked-by-harness",
+      "providerCalls": "not-measured"
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:17:35.247Z",
+      "name": "baseline",
+      "concurrency": 1,
+      "ratePerSecond": 2,
+      "durationMs": 10000,
+      "maxRequests": 30,
+      "startedAt": 1798809445233,
+      "finishedAt": 1798809455242,
+      "elapsedMs": 10009,
+      "schedulingMs": 10008.565,
+      "drainMs": 1,
+      "stageCompleted": true,
+      "scheduledRequests": 20,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0205,
+        "waitingForConcurrencyMs": 1033
+      },
+      "ignoredAbort": 0,
+      "stopReason": "stage_deadline",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 20,
+        "diagnostics": [],
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 20,
+          "p50": 28.2,
+          "p95": 138.49,
+          "p99": 195.33
+        },
+        "throughputPerSecond": 2,
+        "elapsedMs": 10008.43,
+        "statusCounts": {
+          "200": 18,
+          "403": 2
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 38.07,
+            "p95": 41.23,
+            "p99": 41.51
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "sidebar": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 14.98,
+            "p95": 22.45,
+            "p99": 23.11
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "search": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 19.89,
+            "p95": 20.67,
+            "p99": 20.73
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "account": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 13.34,
+            "p95": 20.49,
+            "p99": 21.13
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "detail": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 53.32,
+            "p95": 53.65,
+            "p99": 53.68
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-internal": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 101.15,
+            "p95": 123.86,
+            "p99": 125.88
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-replay": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 172.15,
+            "p95": 205.81,
+            "p99": 208.8
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-external-disabled": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 2,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 40.39,
+            "p95": 60.95,
+            "p99": 62.78
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10008.43,
+          "statusCounts": {
+            "403": 2
+          }
+        }
+      },
+      "plannedRequests": 20,
+      "sampleFloor": 15,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:17:45.030Z",
+      "name": "ramp-1",
+      "concurrency": 1,
+      "ratePerSecond": 4,
+      "durationMs": 10000,
+      "maxRequests": 40,
+      "startedAt": 1798809455247,
+      "finishedAt": 1798809465029,
+      "elapsedMs": 9782,
+      "schedulingMs": 9764.49,
+      "drainMs": 17,
+      "stageCompleted": true,
+      "scheduledRequests": 40,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0212,
+        "waitingForConcurrencyMs": 2450
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 40,
+        "diagnostics": [],
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 40,
+          "p50": 35.45,
+          "p95": 188.07,
+          "p99": 209.06
+        },
+        "throughputPerSecond": 4.09,
+        "elapsedMs": 9781.52,
+        "statusCounts": {
+          "200": 35,
+          "403": 5
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 32.16,
+            "p95": 67.58,
+            "p99": 74.17
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "sidebar": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 16.84,
+            "p95": 18.27,
+            "p99": 18.48
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "search": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 47.67,
+            "p95": 58.19,
+            "p99": 59.83
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "account": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 17.61,
+            "p95": 127.8,
+            "p99": 141.85
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "detail": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 36.29,
+            "p95": 93,
+            "p99": 103.43
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-internal": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 90.61,
+            "p95": 136.72,
+            "p99": 143.67
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-replay": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 187.02,
+            "p95": 209.37,
+            "p99": 209.63
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-external-disabled": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 5,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 15.86,
+            "p95": 49.01,
+            "p99": 54.81
+          },
+          "throughputPerSecond": 0.51,
+          "elapsedMs": 9781.52,
+          "statusCounts": {
+            "403": 5
+          }
+        }
+      },
+      "plannedRequests": 40,
+      "sampleFloor": 30,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:17:54.978Z",
+      "name": "ramp-2",
+      "concurrency": 2,
+      "ratePerSecond": 8,
+      "durationMs": 10000,
+      "maxRequests": 80,
+      "startedAt": 1798809465030,
+      "finishedAt": 1798809474977,
+      "elapsedMs": 9947,
+      "schedulingMs": 9882.228,
+      "drainMs": 65,
+      "stageCompleted": true,
+      "scheduledRequests": 80,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0413,
+        "waitingForConcurrencyMs": 403
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 80,
+        "diagnostics": [],
+        "success": 70,
+        "expected4xx": 10,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 80,
+          "p50": 22.56,
+          "p95": 156.22,
+          "p99": 236.87
+        },
+        "throughputPerSecond": 8.04,
+        "elapsedMs": 9946.88,
+        "statusCounts": {
+          "200": 70,
+          "403": 10
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 21.69,
+            "p95": 52.65,
+            "p99": 55.41
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "sidebar": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 13.82,
+            "p95": 19.71,
+            "p99": 21.38
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "search": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 18.39,
+            "p95": 60.78,
+            "p99": 86.03
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "account": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 13.53,
+            "p95": 36.83,
+            "p99": 50.7
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "detail": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 33.08,
+            "p95": 56.41,
+            "p99": 60.93
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "send-internal": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 77.45,
+            "p95": 146.08,
+            "p99": 183.64
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "send-replay": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 10,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 122.99,
+            "p95": 305.93,
+            "p99": 379.04
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "200": 10
+          }
+        },
+        "send-external-disabled": {
+          "requests": 10,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 10,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 10,
+            "p50": 25.14,
+            "p95": 117.18,
+            "p99": 167.11
+          },
+          "throughputPerSecond": 1.01,
+          "elapsedMs": 9946.88,
+          "statusCounts": {
+            "403": 10
+          }
+        }
+      },
+      "plannedRequests": 80,
+      "sampleFloor": 60,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:18:05.000Z",
+      "name": "ramp-4",
+      "concurrency": 4,
+      "ratePerSecond": 16,
+      "durationMs": 10000,
+      "maxRequests": 160,
+      "startedAt": 1798809474978,
+      "finishedAt": 1798809484999,
+      "elapsedMs": 10021,
+      "schedulingMs": 9949.242,
+      "drainMs": 72,
+      "stageCompleted": true,
+      "scheduledRequests": 160,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0651,
+        "waitingForConcurrencyMs": 121
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 160,
+        "diagnostics": [],
+        "success": 140,
+        "expected4xx": 20,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 160,
+          "p50": 31.77,
+          "p95": 172.88,
+          "p99": 237.23
+        },
+        "throughputPerSecond": 15.97,
+        "elapsedMs": 10020.77,
+        "statusCounts": {
+          "200": 140,
+          "403": 20
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 26.75,
+            "p95": 67.65,
+            "p99": 131.05
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "sidebar": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 12.38,
+            "p95": 57.19,
+            "p99": 75.5
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "search": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 22.19,
+            "p95": 28.85,
+            "p99": 50.28
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "account": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 12.72,
+            "p95": 33.26,
+            "p99": 34.73
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "detail": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 32.89,
+            "p95": 56.25,
+            "p99": 207.13
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "send-internal": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 147.22,
+            "p95": 189.29,
+            "p99": 222.68
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        },
+        "send-external-disabled": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 20,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 38.48,
+            "p95": 70.51,
+            "p99": 100.96
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "403": 20
+          }
+        },
+        "send-replay": {
+          "requests": 20,
+          "diagnostics": [],
+          "success": 20,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 20,
+            "p50": 159.57,
+            "p95": 233.3,
+            "p99": 253.96
+          },
+          "throughputPerSecond": 2,
+          "elapsedMs": 10020.77,
+          "statusCounts": {
+            "200": 20
+          }
+        }
+      },
+      "plannedRequests": 160,
+      "sampleFloor": 120,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:18:09.900Z",
+      "name": "burst",
+      "concurrency": 4,
+      "ratePerSecond": 8,
+      "durationMs": 5000,
+      "maxRequests": 40,
+      "startedAt": 1798809485000,
+      "finishedAt": 1798809489900,
+      "elapsedMs": 4900,
+      "schedulingMs": 4882.637,
+      "drainMs": 17,
+      "stageCompleted": true,
+      "scheduledRequests": 40,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0244,
+        "waitingForConcurrencyMs": 0
+      },
+      "ignoredAbort": 0,
+      "stopReason": "request_limit",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 40,
+        "diagnostics": [],
+        "success": 35,
+        "expected4xx": 5,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 40,
+          "p50": 25.23,
+          "p95": 121.03,
+          "p99": 159.1
+        },
+        "throughputPerSecond": 8.16,
+        "elapsedMs": 4899.99,
+        "statusCounts": {
+          "200": 35,
+          "403": 5
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 22.41,
+            "p95": 24.93,
+            "p99": 25.37
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "sidebar": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 12.25,
+            "p95": 16.63,
+            "p99": 17.49
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "search": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 25.25,
+            "p95": 38.79,
+            "p99": 41.42
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "account": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 12.35,
+            "p95": 13.31,
+            "p99": 13.37
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "detail": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 31.36,
+            "p95": 36.93,
+            "p99": 37.27
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-internal": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 71.68,
+            "p95": 75.18,
+            "p99": 75.46
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        },
+        "send-external-disabled": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 5,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 16.71,
+            "p95": 28.2,
+            "p99": 30.35
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "403": 5
+          }
+        },
+        "send-replay": {
+          "requests": 5,
+          "diagnostics": [],
+          "success": 5,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 5,
+            "p50": 120.32,
+            "p95": 166.74,
+            "p99": 173.18
+          },
+          "throughputPerSecond": 1.02,
+          "elapsedMs": 4899.99,
+          "statusCounts": {
+            "200": 5
+          }
+        }
+      },
+      "plannedRequests": 40,
+      "sampleFloor": 30,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:18:19.910Z",
+      "name": "recovery",
+      "concurrency": 2,
+      "ratePerSecond": 2,
+      "durationMs": 10000,
+      "maxRequests": 30,
+      "startedAt": 1798809489901,
+      "finishedAt": 1798809499910,
+      "elapsedMs": 10009,
+      "schedulingMs": 10009.376,
+      "drainMs": 0,
+      "stageCompleted": true,
+      "scheduledRequests": 20,
+      "firstFailure": null,
+      "driver": {
+        "eventLoopUtilization": 0.0061,
+        "waitingForConcurrencyMs": 0
+      },
+      "ignoredAbort": 0,
+      "stopReason": "stage_deadline",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 20,
+        "diagnostics": [],
+        "success": 18,
+        "expected4xx": 2,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 0,
+        "timeout": 0,
+        "transportError": 0,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 20,
+          "p50": 22.64,
+          "p95": 136.45,
+          "p99": 190.53
+        },
+        "throughputPerSecond": 2,
+        "elapsedMs": 10009.44,
+        "statusCounts": {
+          "200": 18,
+          "403": 2
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 22.23,
+            "p95": 22.96,
+            "p99": 23.03
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "sidebar": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 13.69,
+            "p95": 16.25,
+            "p99": 16.48
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "search": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 32.04,
+            "p95": 186.84,
+            "p99": 200.6
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "account": {
+          "requests": 3,
+          "diagnostics": [],
+          "success": 3,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 3,
+            "p50": 16.24,
+            "p95": 17.05,
+            "p99": 17.12
+          },
+          "throughputPerSecond": 0.3,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 3
+          }
+        },
+        "detail": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 32.87,
+            "p95": 32.98,
+            "p99": 32.99
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-internal": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 74.72,
+            "p95": 74.8,
+            "p99": 74.81
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-replay": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 2,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 129.74,
+            "p95": 132.58,
+            "p99": 132.83
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "200": 2
+          }
+        },
+        "send-external-disabled": {
+          "requests": 2,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 2,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 2,
+            "p50": 15.23,
+            "p95": 15.79,
+            "p99": 15.84
+          },
+          "throughputPerSecond": 0.2,
+          "elapsedMs": 10009.44,
+          "statusCounts": {
+            "403": 2
+          }
+        }
+      },
+      "plannedRequests": 20,
+      "sampleFloor": 15,
+      "sampleRatio": 1
+    },
+    {
+      "event": "stage-complete",
+      "at": "2027-01-01T13:20:05.896Z",
+      "name": "soak",
+      "concurrency": 4,
+      "ratePerSecond": 8,
+      "durationMs": 120000,
+      "maxRequests": 961,
+      "startedAt": 1798809499910,
+      "finishedAt": 1798809605894,
+      "elapsedMs": 105984,
+      "schedulingMs": 105981.054,
+      "drainMs": 3,
+      "stageCompleted": false,
+      "scheduledRequests": 817,
+      "firstFailure": {
+        "reason": "transport_error",
+        "requestNumber": 814,
+        "kind": "send-replay",
+        "method": "POST",
+        "endpoint": "/api/email/send",
+        "subrequest": 1,
+        "stageElapsedMs": 105981,
+        "operationElapsedMs": 4220,
+        "status": null,
+        "code": null,
+        "transportCode": "UND_ERR_SOCKET"
+      },
+      "driver": {
+        "eventLoopUtilization": 0.0228,
+        "waitingForConcurrencyMs": 11215
+      },
+      "ignoredAbort": 0,
+      "stopReason": "transport_error",
+      "timedOut": false,
+      "timedOutRequests": 0,
+      "stats": {
+        "requests": 817,
+        "diagnostics": [],
+        "success": 712,
+        "expected4xx": 101,
+        "unexpected4xx": 0,
+        "unexpected5xx": 0,
+        "contractFailure": 0,
+        "operationFailure": 0,
+        "abortedByFuse": 3,
+        "timeout": 0,
+        "transportError": 1,
+        "ignoredAbort": 0,
+        "latencyMs": {
+          "count": 814,
+          "p50": 24.64,
+          "p95": 169.87,
+          "p99": 483.3
+        },
+        "throughputPerSecond": 7.71,
+        "elapsedMs": 105984.22,
+        "statusCounts": {
+          "200": 712,
+          "403": 101
+        }
+      },
+      "byKind": {
+        "list": {
+          "requests": 103,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 1,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 18.06,
+            "p95": 96.86,
+            "p99": 127.9
+          },
+          "throughputPerSecond": 0.97,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "sidebar": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 11.39,
+            "p95": 106.13,
+            "p99": 141.63
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "search": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 24.3,
+            "p95": 108.16,
+            "p99": 130.47
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "account": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 11.77,
+            "p95": 107.79,
+            "p99": 157.59
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "send-internal": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 101,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 1,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 101,
+            "p50": 65.45,
+            "p95": 232.2,
+            "p99": 384.06
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 101
+          }
+        },
+        "send-external-disabled": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 0,
+          "expected4xx": 101,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 1,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 101,
+            "p50": 14.27,
+            "p95": 164.82,
+            "p99": 254.6
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "403": 101
+          }
+        },
+        "detail": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 102,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 0,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 29.96,
+            "p95": 318.26,
+            "p99": 511.36
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 102
+          }
+        },
+        "send-replay": {
+          "requests": 102,
+          "diagnostics": [],
+          "success": 101,
+          "expected4xx": 0,
+          "unexpected4xx": 0,
+          "unexpected5xx": 0,
+          "contractFailure": 0,
+          "operationFailure": 0,
+          "abortedByFuse": 0,
+          "timeout": 0,
+          "transportError": 1,
+          "ignoredAbort": 0,
+          "latencyMs": {
+            "count": 102,
+            "p50": 117.47,
+            "p95": 481.24,
+            "p99": 4184.23
+          },
+          "throughputPerSecond": 0.96,
+          "elapsedMs": 105984.22,
+          "statusCounts": {
+            "200": 101
+          }
+        }
+      },
+      "plannedRequests": 960,
+      "sampleFloor": 720,
+      "sampleRatio": 0.851
+    }
+  ],
+  "cleanup": {
+    "processTreeStopped": true,
+    "temporaryDirectoryRemoved": true
+  },
+  "error": {
+    "name": "AggregateError",
+    "message": "pressure must not stop early (soak: transport_error)"
+  },
+  "runtimeBeforeShutdown": {
+    "exited": false,
+    "closed": false,
+    "spawnError": false,
+    "exitCode": null,
+    "exitSignal": null
+  }
+}

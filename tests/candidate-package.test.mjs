@@ -35,7 +35,7 @@ function withFixture(check) {
     assert.equal(existsSync(tmp), false);
   }
 }
-function build(repo, raw) {
+function build(repo, raw, absoluteSource = false) {
   const dist = path.join(repo, 'mail-worker/dist');
   for (const prefix of ['', 'login/']) {
     write(path.join(dist, prefix, 'index.html'), '<html></html>');
@@ -48,7 +48,7 @@ function build(repo, raw) {
   write(path.join(raw, 'index.js'), 'export default {};');
   write(path.join(raw, 'README.md'), raw);
   write(path.join(raw, 'index.js.map'), JSON.stringify({ version: 3, sourceRoot: raw,
-    sources: [path.relative(raw, path.join(repo, 'mail-worker/src/index.js'))], sourcesContent: ['export default {};'] }));
+    sources: [absoluteSource ? path.join(repo, 'mail-worker/src/index.js') : path.relative(raw, path.join(repo, 'mail-worker/src/index.js'))], sourcesContent: ['export default {};'] }));
 }
 function pack(repo, worker, dest, sha) {
   return spawnSync(process.execPath, [script, worker, dest, sha], { cwd: repo, encoding: 'utf8' });
@@ -65,7 +65,7 @@ test('real packer produces identical bytes across checkouts, file modes, clock a
   git(repo, 'clone', '-q', repo, second);
   const hashes = [repo, second].map((checkout, i) => {
     const raw = path.join(tmp, 'worker-output-' + i), dest = path.join(tmp, 'result-' + i);
-    build(checkout, raw);
+    build(checkout, raw, i === 1);
     const index = path.join(raw, 'index.js');
     chmodSync(index, i ? 0o755 : 0o644);
     utimesSync(index, 100 + i, 100 + i);
@@ -119,6 +119,12 @@ test('candidate rejects extra assets, unexpected Worker outputs, symlinks and an
   const map = path.join(raw, 'index.js.map');
   write(map, JSON.stringify({ sources: ['index.js'] }));
   rejects(/outside the candidate checkout/);
+  write(map, JSON.stringify({ sources: [path.join(raw, 'index.js')] }));
+  rejects(/outside the candidate checkout/);
+  for (const source of ['file:///outside/index.js', 'data:text/javascript,export{}', 'C:relative-source.js']) {
+    write(map, JSON.stringify({ sources: [source] }));
+    rejects(/Unexpected source-map URL scheme/);
+  }
   const dirLink = process.platform === 'win32' ? 'junction' : 'dir';
   const outside = path.join(tmp, 'linked-checkout');
   symlinkSync(repo, outside, dirLink);

@@ -23,6 +23,8 @@ test('Chromium and its API clients only reach the selected local stack, includin
 	});
 	t.after(local.close);
 	local.server.on('upgrade', (req, socket) => {
+		// Closing a test page can reset its upgraded fixture connection.
+		socket.on('error', () => socket.destroy());
 		const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
 		socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
 		socket.end(Buffer.from([0x81, 0x02, 0x6f, 0x6b]));
@@ -50,7 +52,12 @@ test('Chromium and its API clients only reach the selected local stack, includin
 				assert.ok(!outcome || outcome.status() >= 400, 'Off-origin request was allowed');
 			}
 		}
-		const opened = await page.evaluate(async origins => {
+		// A denied navigation can leave Chromium committing its error document.
+		// Check WebSockets in a fresh allowed document, keeping all deny assertions.
+		await page.close();
+		const socketsPage = await browser.newPage();
+		assert.equal((await socketsPage.goto(local.origin + '/ok')).status(), 200);
+		const opened = await socketsPage.evaluate(async origins => {
 			return Promise.all(origins.map(origin => new Promise(resolve => {
 				const socket = new WebSocket(origin.replace('http:', 'ws:') + '/events');
 				socket.onmessage = event => { resolve(event.data); socket.close(); };
