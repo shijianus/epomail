@@ -1,0 +1,41 @@
+{
+  "observedAt": "2027-01-01T15:47:56.493Z",
+  "sha": "3b0d3518606b69228f51675d6c21457b916109ab",
+  "event": "push",
+  "checks": [
+    {
+      "name": "Quality Gates",
+      "id": 53146683109,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "headSha": "3b0d3518606b69228f51675d6c21457b916109ab",
+      "event": "push",
+      "branch": "fix/pqc-audit-2026-12-31",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53146683109"
+    },
+    {
+      "name": "Security Audit",
+      "id": 53146683195,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "headSha": "3b0d3518606b69228f51675d6c21457b916109ab",
+      "event": "push",
+      "branch": "fix/pqc-audit-2026-12-31",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53146683195"
+    },
+    {
+      "name": "Offline Secret Scanning Gate",
+      "id": 53146683080,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "headSha": "3b0d3518606b69228f51675d6c21457b916109ab",
+      "event": "push",
+      "branch": "fix/pqc-audit-2026-12-31",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53146683080"
+    }
+  ],
+  "passed": true
+}

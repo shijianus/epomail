@@ -1,0 +1,45 @@
+{
+  "schema": "epomail.pqc.independent-interop.v1",
+  "observedAt": "2027-01-01T15:51:06.533Z",
+  "profile": "epm-openpgp-pq-v1",
+  "implementations": [
+    "OpenPGP.js 6.4.0",
+    "Bouncy Castle 1.87"
+  ],
+  "dependencyDigests": [
+    {
+      "name": "bcprov-jdk18on",
+      "sha256": "12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa"
+    },
+    {
+      "name": "bcutil-jdk18on",
+      "sha256": "af46dd381553fdc466cd0c18f8bf2144c7dbcb7337eee3e16cab15e96613ddf0"
+    },
+    {
+      "name": "bcpg-jdk18on",
+      "sha256": "e947b0a18f4f5fc62c925b65f0eaf5987ed3605c6f8b42147d8ac72f11351234"
+    }
+  ],
+  "checks": [
+    {
+      "id": "INDEPENDENT-GENERATED-V6-30-35-CERTIFICATE",
+      "status": "PASS"
+    },
+    {
+      "id": "JS-TO-BC-BOTH-RECIPIENTS-RESTORE-DECRYPT-AND-VERIFY",
+      "status": "PASS",
+      "payloadBytes": 131072
+    },
+    {
+      "id": "BC-TO-JS-BOTH-RECIPIENTS-RESTORE-DECRYPT-AND-VERIFY",
+      "status": "PASS",
+      "payloadBytes": 131072
+    }
+  ],
+  "cleanup": {
+    "disposableKeysMessagesPassphrasesAndClassesRemoved": true
+  },
+  "passed": true,
+  "productionEnabled": false,
+  "gate": "BLOCKED_PENDING_DEVICE_BUDGET_AND_REVIEW"
+}

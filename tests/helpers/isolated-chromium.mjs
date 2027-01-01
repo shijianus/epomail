@@ -53,6 +53,14 @@ export async function launchForLoopbackOrigin(chromium, origin, options = {}, id
 	});
 	proxy.on('connection', socket => {
 		sockets.add(socket);
+		// Chromium may reset an idle proxy connection before sending HTTP or
+		// CONNECT. At that point no request/upgrade handler owns this socket.
+		// Keep transport teardown from crashing the runner; actual request
+		// failures still reach Playwright, and unexpected socket errors fail.
+		socket.on('error', error => {
+			if (!['ECONNRESET', 'EPIPE'].includes(error.code)) throw error;
+			socket.destroy();
+		});
 		socket.once('close', () => sockets.delete(socket));
 	});
 	// Playwright's Node HTTP client uses CONNECT even for a plain HTTP target.

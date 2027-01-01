@@ -1,0 +1,50 @@
+{
+  "schema": "epomail.pqc.e0-browser.v1",
+  "profile": "epm-openpgp-pq-v1",
+  "implementation": "openpgp@6.4.0",
+  "observedAt": "2027-01-01T15:51:14.910Z",
+  "scope": "same-library-node-browser-web-worker",
+  "checks": [
+    {
+      "id": "BROWSER-WORKER-GENERATE-AND-RESTORE",
+      "status": "PASS",
+      "elapsedMs": 1064.4000000953674,
+      "certificateBytes": 10204,
+      "protectedBackupBytes": 10470
+    },
+    {
+      "id": "BROWSER-BACKUP-RESTORED-IN-NODE",
+      "status": "PASS"
+    },
+    {
+      "id": "NODE-BROWSER-BIDIRECTIONAL-4096",
+      "status": "PASS",
+      "elapsedMs": 51.69999980926514,
+      "scope": "same-implementation-cross-runtime",
+      "payloadBytes": 4096,
+      "ciphertextBytes": 10113
+    },
+    {
+      "id": "NODE-BROWSER-BIDIRECTIONAL-131072",
+      "status": "PASS",
+      "elapsedMs": 44.19999980926514,
+      "scope": "same-implementation-cross-runtime",
+      "payloadBytes": 131072,
+      "ciphertextBytes": 137092
+    },
+    {
+      "id": "WORKER-LOCK-REJECTS-PRIVATE-USE",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "webWorkerTerminated": true,
+    "browserClosed": true,
+    "loopbackServerClosed": true
+  },
+  "browser": "153.0.8010.12",
+  "passed": true,
+  "independentInterop": "NOT_RUN",
+  "mobileDeviceBudget": "NOT_RUN",
+  "productionEnabled": false
+}

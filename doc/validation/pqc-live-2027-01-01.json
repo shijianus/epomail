@@ -1,0 +1,80 @@
+{
+  "schema": "epomail.pqc.live-acceptance.v1",
+  "observedAt": "2027-01-01T15:33:11.824Z",
+  "sourceSha": "3b0d3518606b69228f51675d6c21457b916109ab",
+  "versionId": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+  "deploymentId": "41e2620c-464e-4f36-bb95-e330bac7d4b5",
+  "origin": "https://epomail-staging.epocanvas.workers.dev",
+  "checks": [
+    {
+      "id": "DEPLOY-BEFORE",
+      "status": "PASS"
+    },
+    {
+      "id": "ACCESS-ANONYMOUS-DENIED",
+      "status": "PASS",
+      "httpStatus": 302
+    },
+    {
+      "id": "LOGIN-AND-REAL-JS",
+      "status": "PASS",
+      "bytes": 468436
+    },
+    {
+      "id": "REAL-COLD-INIT-AND-IDEMPOTENCY",
+      "status": "PASS",
+      "standardRoles": 6,
+      "users": 1
+    },
+    {
+      "id": "REAL-ADMIN-LOGIN",
+      "status": "PASS"
+    },
+    {
+      "id": "APPLICATION-AUTH-REQUIRED",
+      "status": "PASS"
+    },
+    {
+      "id": "REAL-EDGE-TRANSPORT",
+      "status": "PASS",
+      "observation": {
+        "scope": "client_edge",
+        "state": "hybrid",
+        "tlsVersion": "TLS 1.3",
+        "group": "X25519MLKEM768",
+        "observedAt": "2027-01-01T15:34:11.923Z"
+      },
+      "cfRay": "a73296345e50a661-SJC"
+    },
+    {
+      "id": "REAL-MAILBOX-READ",
+      "status": "PASS"
+    },
+    {
+      "id": "REAL-INTERNAL-MAIL-REPLAY-AND-ATTACHMENT",
+      "status": "PASS",
+      "duplicateDeliveries": 0,
+      "bytes": 80,
+      "sha256": "912d3807a544bb7da3bf3b7e06ff72df370e815370b39a953a3b1d0775892166",
+      "backend": "kv",
+      "format": "legacy-compatible"
+    },
+    {
+      "id": "HTTP-NIGHTLY-MAINTENANCE",
+      "status": "PASS",
+      "actualCron": false
+    },
+    {
+      "id": "DEPLOY-AFTER",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "sessionRevoked": true,
+    "errors": [
+      "Fixture cleanup: fixture object physically deleted\n\n200 !== 404\n"
+    ]
+  },
+  "scope": "staging-functional-only",
+  "passed": false
+}

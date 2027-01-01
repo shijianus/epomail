@@ -1,5 +1,13 @@
 # E0 本地 OpenPGP 互操作核验 · CHECKLIST 附件（2026-12-28）
 
+## 2027-01-01 后续实证
+
+原清点的工具环境已发生变化：正式 OpenPGP.js 6.4.0 与独立 Bouncy Castle 1.87 已实际完成 v6、算法 30/35、AES-256-GCM 双向互通及双方恢复解密；另有 RFC 9980 公开签名样例和真实 Chromium 专用 Web Worker 实测。完整实现、命令、依赖摘要与限制见 [E0 标准库验证记录](pqc-e0-validation-2027-01-01.md)。下文“未找到目标 JS 实现”是当时的历史事实，不是本轮结论。
+
+**G-E0 仍阻断**：低配真机和最大包预算、生产 Worker 验证接入及正式供应链/许可评审尚未完成。独立互通通过并不等于 E1–E6 已交付，不启用真实邮箱加密信。
+
+## 2026-12-28/29 原始清点记录
+
 **G-E0：阻断（BLOCKED），暂缓 E。** 本机可核实的 GnuPG 2.4.8 未列出公钥算法 **35、30**；项目未找到目标 JS/WASM 实现，也没有第二套已验证的独立实现。止于能力检查，未生成密钥、未执行恢复或互通。**5/5 是探针测试，不是 E01、E02 或 P01 签收。** 不进入 E1–E6 产品集成及上线，不影响 T/A 的独立决策。
 
 依据：[企划 §6.1](epomail-pqc-development-plan.md#crypto)、[§10 E0 / G-E0](epomail-pqc-development-plan.md#work)、[§11 验收](epomail-pqc-development-plan.md#tests)。配置固定为 `epm-openpgp-pq-v1`，标准和编号按企划核对，未联网取得规范或样例。首次执行基线为 `f12e2a9eb926009390d7021dfff973342a181bf0`（`f12e2a9`）。2026-12-29 在 `391eed2937177d80c6eaaa55b399d5d982548205`（`391eed2`）及工作树重跑：四处项目依赖清点仍为空，GnuPG 2.4.8 仍缺 35、30，退出 `2`。对应 [L-E0](epomail-pqc-development-plan.md#local) 只签收清点。SEC / FE 独立复核及批准：未取得。

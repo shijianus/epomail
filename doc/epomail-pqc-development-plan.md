@@ -1,10 +1,10 @@
 # Epomail 后量子密码与站内加密邮件 · 开发 CHECKLIST
 
-**版本**：1.2 · 2026-12-29　｜　**用途**：研发执行、测试签收、发布交接　｜　**状态**：仅本地验证，未放行
+**版本**：1.3 · 2027-01-01　｜　**用途**：研发执行、测试签收、发布交接　｜　**状态**：隔离标准库与 Staging 已有实证，公开生产未放行
 
-[研发工单 1/13](#work) · [本地核验 9/9](#local) · [验收用例 4/38](#tests) · [放行门禁 0/5](#gates) · [上线签收 0/6](#signoff) · [执行流水与提交](../CHECKLIST.log)
+[研发工单 1/13](#work) · [本地核验 9/9](#local) · [验收用例 5/38](#tests) · [放行门禁 0/5](#gates) · [上线签收 0/6](#signoff) · [执行流水与提交](../CHECKLIST.log)
 
-**执行结论**：T1、T01–T03 和 A1 的 D01 本地迁移已完成。T2 缺真实边缘和人工读屏证据；A1 只读兼容，未批准新写或回填；E0 [本机未满足互通条件](epomail-pqc-interop.md)，不进入 E1–E6。下方[本地核验](#local)单独计数，不折算成工单、上线或人工签核。
+**执行结论**：T1、T01–T04 和 A1 的 D01 本地迁移已完成；T04 已有授权 Staging 同请求的协商组和界面时间对照。T2 仍缺人工无障碍签收；A1 只读兼容，未批准新写或回填；E0 已有[标准库恢复、独立双向互通及浏览器实证](pqc-e0-validation-2027-01-01.md)，真机预算和正式评审未齐，不进入 E1–E6。下方[本地核验](#local)单独计数，不折算成工单、上线或人工签核。
 
 > 勾选只代表该项已有对应证据，不代表已部署。保留原编号与依赖；条目有部分结果但仍缺证据时不打勾。§1–9 是实现契约，不是已交付功能列表。首批执行基线为 `f12e2a9eb926009390d7021dfff973342a181bf0` 及其工作树，独立提交和验证差异见流水。
 
@@ -315,7 +315,7 @@ A 是普通邮件的存储能力，不是 E 的前置解密服务。**默认关�
 ### 连接保护
 
 - [x] **T1** · BE · 2–3 人日 · T01–T03。入口在重建请求前投影 `cf`，只读接口沿用会话鉴权，匿名计数及过期清理；不新增表或密码库。[实现](../mail-worker/src/service/transport-security-service.js) · [测试](../mail-worker/test/transport-security.spec.js)
-- [ ] **T2** · FE + QA · 依赖 T1 · 2–3 人日 · T01–T04、U01。设置卡片、刷新与网络切换、六语言、实际边缘核对。[卡片](../mail-vue/src/views/setting/TransportSecurity.vue) · [浏览器回归](../tests/transport-browser-e2e.mjs)。缺 T04 和人工无障碍签收。
+- [ ] **T2** · FE + QA · 依赖 T1 · 2–3 人日 · T01–T04、U01。设置卡片、刷新与网络切换、六语言、实际边缘核对。[卡片](../mail-vue/src/views/setting/TransportSecurity.vue) · [浏览器回归](../tests/transport-browser-e2e.mjs)。T04 已有实证，仍缺人工无障碍签收。
 
 ### 普通附件
 
@@ -325,7 +325,7 @@ A 是普通邮件的存储能力，不是 E 的前置解密服务。**默认关�
 
 ### 站内加密信
 
-- [ ] **E0** · SEC + FE · 5–8 人日 · E01、E02、P01。固定配置、独立互通、设备预算、供应链和备份恢复。[隔离核验](epomail-pqc-interop.md)：本机 GnuPG 2.4.8 未列出算法 35、30，未找到符合要求的两套独立实现。**G-E0 阻断**；探针通过不等于互通通过。
+- [ ] **E0** · SEC + FE · 5–8 人日 · E01、E02、P01。固定配置、独立互通、设备预算、供应链和备份恢复。[隔离核验](pqc-e0-validation-2027-01-01.md)：OpenPGP.js 6.4.0 / Bouncy Castle 1.87 及浏览器已实测；P01、Worker 接入和正式评审待补。**G-E0 阻断**；隔离成果不代签完整产品门禁。
 - [ ] **E1** · BE · 依赖 E0 · 5–8 人日 · K01–K04、D01。迁移、目录、强再验证、注册/换钥/撤销、策略屏障、权限测试。
 - [ ] **E2** · FE · 依赖 E0，联调依赖 E1 · 6–9 人日 · K01–K05、U01。专用 Web Worker、恢复文件、核对指纹、切换账号锁定、六语言。
 - [ ] **E3** · BE · 依赖 E1 · 8–12 人日 · M01–M07、D02。私有对象、意图 API、原子双投递、额度预留、对账和清理。
@@ -373,14 +373,14 @@ A 是普通邮件的存储能力，不是 E 的前置解密服务。**默认关�
 
 ## 11. 验收、自动化与复现实验
 
-本表各项须按实际结果签收。T01、T03 见 [Worker 用例](../mail-worker/test/transport-security.spec.js)；T02 和 U01 的部分证据见[隔离浏览器用例](../tests/transport-browser-e2e.mjs)。本地真实会话和 API 只产生 `unknown`；混合、传统、响应矛盾和中途失联由受控夹具验证，不能代替 T04。E0 只检查实现与环境，不冒充 E01/E02/P01。E1–E6 获准后再接入 `sealed-directory.spec.js`、`sealed-delivery.spec.js`、`sealed-lifecycle.spec.js`、`tests/sealed-client.test.mjs`、`tests/sealed-fullstack.mjs`、`tests/sealed-browser-e2e.mjs` 和[质量门禁](../.github/workflows/quality-gates.yml)。
+本表各项须按实际结果签收。T01、T03 见 [Worker 用例](../mail-worker/test/transport-security.spec.js)；T02 和 U01 的部分证据见[隔离浏览器用例](../tests/transport-browser-e2e.mjs)。本地真实会话和 API 只产生 `unknown`；混合、传统、响应矛盾和中途失联由受控夹具验证，不能代替 T04。E0 的标准库、恢复和互通实绩见附页，不折算为完整 E01/E02/P01 签收。E1–E6 获准后再接入 `sealed-directory.spec.js`、`sealed-delivery.spec.js`、`sealed-lifecycle.spec.js`、`tests/sealed-client.test.mjs`、`tests/sealed-fullstack.mjs`、`tests/sealed-browser-e2e.mjs` 和[质量门禁](../.github/workflows/quality-gates.yml)。
 
 **连接保护**
 
 - [x] **T01** 模拟平台上下文分别给 TLS 1.3 混合、传统、缺值、`UNK`、`NONE`、未知组 → 状态逐一正确，缺值不误报；客户端同名头不影响结果。
 - [x] **T02** 两次请求切换协商组，刷新、离线、重连 → 不显示上次绿色结果；卡片只描述本次到边缘。
 - [x] **T03** 已知与未知样本、零分母、跨 UTC 日期 → 聚合公式、过期清理正确，无身份字段。
-- [ ] **T04** 授权 Staging 的实际浏览器连接 → 保存脱敏的协商组与时间对照，不以模拟替代线上证据。
+- [x] **T04** 授权 Staging 的实际浏览器连接 → [同请求的协商组与时间对照](validation/pqc-live-browser-2027-01-01.json)，真实 `X25519MLKEM768`，界面时间与响应完全相同；未以模拟替代。
 
 **普通附件**
 

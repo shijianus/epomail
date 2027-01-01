@@ -1,0 +1,86 @@
+{
+  "schema": "epomail.pqc.live-acceptance.v1",
+  "observedAt": "2027-01-01T15:43:50.056Z",
+  "sourceSha": "3b0d3518606b69228f51675d6c21457b916109ab",
+  "versionId": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+  "deploymentId": "41e2620c-464e-4f36-bb95-e330bac7d4b5",
+  "origin": "https://epomail-staging.epocanvas.workers.dev",
+  "checks": [
+    {
+      "id": "DEPLOY-BEFORE",
+      "status": "PASS"
+    },
+    {
+      "id": "EXACT-RUNTIME-SOURCE-IDENTITY",
+      "status": "PASS"
+    },
+    {
+      "id": "ACCESS-ANONYMOUS-DENIED",
+      "status": "PASS",
+      "httpStatus": 302
+    },
+    {
+      "id": "LOGIN-AND-REAL-JS",
+      "status": "PASS",
+      "bytes": 468436
+    },
+    {
+      "id": "REAL-INIT-AND-IDEMPOTENCY",
+      "status": "PASS",
+      "standardRoles": 6,
+      "users": 1,
+      "maintenanceElapsedMs": 50567,
+      "maintenanceDeadlinePerRequestMs": 120000,
+      "coldStart": false
+    },
+    {
+      "id": "REAL-ADMIN-LOGIN",
+      "status": "PASS"
+    },
+    {
+      "id": "APPLICATION-AUTH-REQUIRED",
+      "status": "PASS"
+    },
+    {
+      "id": "REAL-EDGE-TRANSPORT",
+      "status": "PASS",
+      "observation": {
+        "scope": "client_edge",
+        "state": "hybrid",
+        "tlsVersion": "TLS 1.3",
+        "group": "X25519MLKEM768",
+        "observedAt": "2027-01-01T15:44:50.421Z"
+      },
+      "cfRay": "a732a5c9afae2734-SJC"
+    },
+    {
+      "id": "REAL-MAILBOX-READ",
+      "status": "PASS"
+    },
+    {
+      "id": "REAL-INTERNAL-MAIL-REPLAY-AND-ATTACHMENT",
+      "status": "PASS",
+      "duplicateDeliveries": 0,
+      "bytes": 80,
+      "sha256": "5027628b05549e3d931223c839394548a99b30604470723a71234497fe0bd8fa",
+      "backend": "kv",
+      "format": "legacy-compatible"
+    },
+    {
+      "id": "HTTP-NIGHTLY-MAINTENANCE",
+      "status": "PASS",
+      "actualCron": false
+    },
+    {
+      "id": "DEPLOY-AFTER",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "testMailAndObjectsRemoved": true,
+    "testPayloadAndReceiptsRemoved": true,
+    "sessionRevoked": true
+  },
+  "scope": "staging-functional-only",
+  "passed": true
+}

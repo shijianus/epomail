@@ -30,6 +30,14 @@ test('checked-in config passes with three aliases on the same isolated Staging D
 	assert.deepEqual(verifyStagingConfig(fixture(t, disabled)), { errors: [], placeholder: false });
 });
 
+test('Staging must disable preview hostnames explicitly even when production disables them', t => {
+	for (const value of ['preview_urls = true', 'preview_urls = "false"', '# preview_urls = false']) {
+		const changed = staging.replace('preview_urls = false', value);
+		const { errors } = verifyStagingConfig(fixture(t, changed), { allowSandboxOutbound: true });
+		assert.ok(errors.some(message => message.includes('preview_urls')));
+	}
+});
+
 test('comments, quoting and later environment sections are isolated by the Wrangler parser', t => {
 	const other = '\n# PLACEHOLDER_COMMENT\n[env.unrelated.vars]\nALLOW_URL_INIT = "false"\ndomain = ["epomail.bond"]\n';
 	assert.deepEqual(verifyStagingConfig(fixture(t, staging.replace('ALLOW_URL_INIT = "false"', "ALLOW_URL_INIT='false'") + other), { allowSandboxOutbound: true }),

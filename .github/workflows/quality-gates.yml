@@ -258,11 +258,20 @@ jobs:
             printf '::error::E0 inventory exited %s, expected 2 (BLOCKED)\n' "$status"
             exit 1
           fi
+
           jq -e '.scope == "local-inventory-only" and .gate == "BLOCKED"' <<< "$inventory" > /dev/null
           printf '%s\n' "$inventory"
           printf '%s\n' '### G-E0 — BLOCKED' '' \
-            'Inventory only (expected exit 2). No independent interoperability or backup/restore acceptance. G-E remains closed.' \
+            'Inventory only (expected exit 2). See the separate pinned-library, reference-peer and browser regressions. Device budgets and review remain mandatory; G-E remains closed.' \
             >> "$GITHUB_STEP_SUMMARY"
+
+      - name: E0 independent OpenPGP.js and Bouncy Castle interoperability
+        shell: bash
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          node scripts/pqc-reference-setup.mjs "$RUNNER_TEMP/pqc-reference" --download
+          node tests/pqc-profile-reference.mjs "$RUNNER_TEMP/pqc-reference" "$RUNNER_TEMP/pqc-reference.json"
 
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
@@ -321,7 +330,10 @@ jobs:
         run: node tests/privacy-fullstack.mjs
 
       - name: Full-stack browser regression (extracted candidate)
+        env:
+          EPOMAIL_PQC_BROWSER_REPORT: ${{ runner.temp }}/pqc-browser.json
         run: |
+          node tests/pqc-profile-browser.mjs
           node tests/fullstack-browser-e2e.mjs
           node tests/transport-browser-e2e.mjs
           node --test tests/compose-draft-browser.mjs
@@ -329,6 +341,16 @@ jobs:
           node tests/test-security-notices-browser.mjs
           node tests/verify-public-global-dialog.mjs
           node --test tests/helpers/legacy-browser.test.mjs
+
+      - name: Upload isolated E0 interoperability evidence
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: epomail-e0-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/pqc-reference.json
+            ${{ runner.temp }}/pqc-browser.json
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Upload candidate package
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1

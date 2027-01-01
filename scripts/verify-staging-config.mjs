@@ -53,6 +53,7 @@ export function verifyStagingConfig(configPath, { allowSandboxOutbound = false }
 	const staging = config.env?.staging;
 	if (!staging) throw new Error('缺少 env.staging');
 	const errors = new Set();
+	if (staging.preview_urls !== false) errors.add('Staging 必须显式禁用 preview_urls，避免预览域名绕过 Access 域名策略');
 	const placeholder = /PLACEHOLDER_[A-Z0-9_]+/.test(JSON.stringify(staging));
 
 	if (typeof config.name !== 'string' || !config.name.trim() || typeof staging.name !== 'string'
