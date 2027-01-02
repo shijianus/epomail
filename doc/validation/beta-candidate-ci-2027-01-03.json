@@ -1,0 +1,111 @@
+{
+  "observedAt": "2027-01-02T17:26:45.490Z",
+  "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+  "runs": [
+    {
+      "id": 53329224305,
+      "name": "Offline Secret Scanning Gate",
+      "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53329224305",
+      "jobs": [
+        {
+          "name": "Offline Credential & Fixture Gate",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 53329224327,
+      "name": "Edition boundary",
+      "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53329224327",
+      "jobs": [
+        {
+          "name": "Edition boundary (free and PQC)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 53329224294,
+      "name": "Security Audit",
+      "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53329224294",
+      "jobs": [
+        {
+          "name": "Secret scan (working tree + history)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Worker security tests",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 53329224363,
+      "name": "Quality Gates",
+      "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53329224363",
+      "jobs": [
+        {
+          "name": "Worker (full test suite + deploy dry-run)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Diff hygiene (whitespace & conflict markers)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Secret scan (working tree)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "i18n gates (6-language dictionaries)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Login UI (typecheck + unit tests + build)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Login UI OAuth browser regression (Playwright, local only)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "mail-vue production build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Backend load and recovery (stateless, isolated local Worker)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Backend load and recovery (durable, isolated local Worker)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

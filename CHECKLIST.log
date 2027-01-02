@@ -1,3 +1,19 @@
+### Free 独立候选归档、升级回归与真实归档云端验证（2027-01-03）
+* **关联提交 (Git Commit)**：`635531c6c8e0b740da4fe1d017719036ce6c7332`（Short: `635531c`）。备份修复提交 `d308bda1eaee06a03fa03795af0aa61ef7f42e62`（Short: `d308bda`），GitHub 备份分支 `backup/beta-reaudit-20270102`。
+* **部署环境 (Deployment)**：独立 `pqc/develop`、一次性本地栈与 Free 云端探针；生产未部署、未切流。
+* **功能需求与变更清单 (Changes & Feature Alignment)**：
+    - [x] Free 实际入口与 SQLite 迁移的规范归档；归档运行时权威校验、冲突覆盖拒绝；普通/Free 独立双构建与同归档回归/负载 CI。
+    - [x] 三版本升级夹具显式设置各 bundle 模块根，保留脱敏启动诊断，修复 CI 同级历史源码目录启动问题。
+    - [x] 云端探针绑定干净提交与实际归档 Worker/Wasm 字节，保留容量失败，不绕过 NO-GO。
+* **自动化测试与核验清单 (Verification Checklist)**：
+    - [x] 根测试 473/473（零跳过）、聚焦 36/36；普通/Free 构建和 dry-run；六语言三项及密钥扫描通过。
+    - [x] Free 源码冷启动 30/30、浏览器 80/80；实际归档冷启动 30/30、隐私 11/11、解包 dry-run 字节一致。
+    - [x] D01/D02 单库及双库四组通过；本地进程、密钥与数据库自动清理。
+    - [x] 干净候选归档云端 API 37/37，0 个 5xx；边缘峰值 2 ms、对象峰值 437 ms，临时 Worker/SQLite 类/D1/KV 全部删除。
+    - [ ] 容量不合格：高并发阶段样本比例不足，soak 有 UND_ERR_SOCKET；未放宽样本门槛或增加重试。
+    - [ ] PQC E1–E6、真实 MX/SMTP/Webhook 全链路、云端容量/每日配额、真机恢复、独立签收仍阻断。
+* **证据**：[云端原始报告](doc/validation/free-candidate-mailbox-2027-01-03.json)、[容量失败原始报告](doc/validation/free-candidate-capacity-2027-01-03.json)。
+
 ### 公测复审修复备份（2027-01-03）
 * **关联提交 (Git Commit)**：`d308bda1eaee06a03fa03795af0aa61ef7f42e62`（Short: `d308bda`）。
 * **部署环境 (Deployment)**：本地全真栈验证后提交至独立 `pqc/develop`；本次不部署生产。

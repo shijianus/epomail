@@ -21,7 +21,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { localEnvironment, withLocalStack } from './helpers/local-stack.mjs';
 import { launchForLoopbackOrigin } from './helpers/isolated-chromium.mjs';
@@ -245,11 +245,17 @@ async function checkOrdinaryMailLayout(page) {
 	await page.waitForFunction(() => document.documentElement.classList.contains('dark') &&
 		!document.documentElement.hasAttribute('data-theme-to'));
 	await page.setViewportSize({ width: 320, height: 812 });
-	// Viewport emulation resolves before resize events, Vue's responsive state
-	// and the reader's ResizeObserver have all committed their next layout.
-	await reader.evaluate(async () => {
-		await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-	});
+	// Resize events, Vue and the shell's 200 ms width transition can outlive
+	// two animation frames. Wait for the actual narrow reading area; a real
+	// overflow or missing table wrapper still fails within this deadline.
+	await page.waitForFunction(() => {
+		const body = document.querySelector('.content-html')?.shadowRoot?.querySelector('.shadow-content');
+		const [wide, medium] = body?.querySelectorAll('table') || [];
+		return window.innerWidth === 320 && document.documentElement.scrollWidth <= 321 &&
+			wide?.parentElement.classList.contains('mail-table-scroll') && wide.parentElement.clientWidth <= 320 &&
+			medium?.parentElement.classList.contains('mail-table-scroll') &&
+			medium.parentElement.scrollWidth > medium.parentElement.clientWidth;
+	}, null, { timeout: 10000 });
 	const geometry = await reader.evaluate(body => {
 		const [wide, medium] = body.querySelectorAll('table');
 		const paragraph = body.querySelector('p');
@@ -271,6 +277,11 @@ async function checkOrdinaryMailLayout(page) {
 	});
 	// Sample the actual composited pixels, including the reader's dark-mode filter.
 	const png = await reader.locator('p').first().screenshot();
+	if (process.env.EPOMAIL_SCREENSHOT_DIR) {
+		await mkdir(process.env.EPOMAIL_SCREENSHOT_DIR, { recursive: true });
+		await writeFile(join(process.env.EPOMAIL_SCREENSHOT_DIR, 'ordinary-dark-text-320.png'), png);
+		await page.screenshot({ path: join(process.env.EPOMAIL_SCREENSHOT_DIR, 'ordinary-dark-320.png') });
+	}
 	const inkContrast = await page.evaluate(async encoded => {
 		const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
 		const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));

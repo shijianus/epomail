@@ -1,0 +1,484 @@
+{
+  "schema": "epomail.beta-candidate-progress.v1",
+  "observedAt": "2027-01-02T17:28:29.302Z",
+  "repairCommit": "d308bda1eaee06a03fa03795af0aa61ef7f42e62",
+  "implementationCommit": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+  "backupBranch": "backup/beta-reaudit-20270102",
+  "branch": "pqc/develop",
+  "fullProductAcceptance": false,
+  "local": {
+    "root": {
+      "passed": 473,
+      "skipped": 0
+    },
+    "focusedCandidate": {
+      "passed": 36,
+      "skipped": 0
+    },
+    "freeSourceSmoke": {
+      "passed": 30,
+      "cleanupComplete": true
+    },
+    "freeSourceBrowser": {
+      "passed": 80,
+      "cleanupComplete": true
+    },
+    "promotionRegression": {
+      "passed": 28
+    },
+    "builds": [
+      "ordinary",
+      "Free SQLite"
+    ],
+    "i18n": "passed",
+    "trackedSecrets": "passed",
+    "freeArchiveSmoke": {
+      "passed": 30,
+      "cleanupComplete": true
+    },
+    "freeArchivePrivacy": {
+      "passed": 11,
+      "cleanupComplete": true
+    },
+    "upgrade": {
+      "D01": [
+        "single",
+        "dual"
+      ],
+      "D02": [
+        "single",
+        "dual"
+      ],
+      "cleanupComplete": true
+    },
+    "freeArchiveDryRun": {
+      "passed": true,
+      "sameWorkerBytes": true
+    },
+    "freeCapacity": {
+      "passed": false,
+      "error": {
+        "name": "AggregateError",
+        "message": "pressure must not stop early (soak: transport_error)"
+      },
+      "cleanup": {
+        "processTreeStopped": true,
+        "temporaryDirectoryRemoved": true
+      },
+      "stages": [
+        {
+          "name": "baseline",
+          "scheduled": 20,
+          "planned": 20,
+          "sampleFloor": 15,
+          "sampleRatio": 1,
+          "firstFailure": null,
+          "throughput": 2,
+          "p95": 371.27,
+          "transportErrors": 0,
+          "stopReason": "stage_deadline"
+        },
+        {
+          "name": "ramp-1",
+          "scheduled": 40,
+          "planned": 40,
+          "sampleFloor": 30,
+          "sampleRatio": 1,
+          "firstFailure": null,
+          "throughput": 4.03,
+          "p95": 245.7,
+          "transportErrors": 0,
+          "stopReason": "request_limit"
+        },
+        {
+          "name": "ramp-4",
+          "scheduled": 96,
+          "planned": 160,
+          "sampleFloor": 120,
+          "sampleRatio": 0.6,
+          "firstFailure": null,
+          "throughput": 9.11,
+          "p95": 1241.09,
+          "transportErrors": 0,
+          "stopReason": "stage_deadline"
+        },
+        {
+          "name": "ramp-8",
+          "scheduled": 136,
+          "planned": 320,
+          "sampleFloor": 240,
+          "sampleRatio": 0.425,
+          "firstFailure": null,
+          "throughput": 13.29,
+          "p95": 1329.05,
+          "transportErrors": 0,
+          "stopReason": "stage_deadline"
+        },
+        {
+          "name": "ramp-16",
+          "scheduled": 161,
+          "planned": 640,
+          "sampleFloor": 480,
+          "sampleRatio": 0.252,
+          "firstFailure": null,
+          "throughput": 15.34,
+          "p95": 2357.08,
+          "transportErrors": 0,
+          "stopReason": "stage_deadline"
+        },
+        {
+          "name": "ramp-32",
+          "scheduled": 171,
+          "planned": 1280,
+          "sampleFloor": 960,
+          "sampleRatio": 0.134,
+          "firstFailure": null,
+          "throughput": 15.56,
+          "p95": 4391.8,
+          "transportErrors": 0,
+          "stopReason": "stage_deadline"
+        },
+        {
+          "name": "burst",
+          "scheduled": 95,
+          "planned": 160,
+          "sampleFloor": 120,
+          "sampleRatio": 0.594,
+          "firstFailure": null,
+          "throughput": 14.39,
+          "p95": 4079.35,
+          "transportErrors": 0,
+          "stopReason": "stage_deadline"
+        },
+        {
+          "name": "recovery",
+          "scheduled": 20,
+          "planned": 20,
+          "sampleFloor": 15,
+          "sampleRatio": 1,
+          "firstFailure": null,
+          "throughput": 2,
+          "p95": 269.44,
+          "transportErrors": 0,
+          "stopReason": "stage_deadline"
+        },
+        {
+          "name": "soak",
+          "scheduled": 347,
+          "planned": 1920,
+          "sampleFloor": 1440,
+          "sampleRatio": 0.181,
+          "firstFailure": {
+            "reason": "transport_error",
+            "requestNumber": 340,
+            "kind": "detail",
+            "method": "GET",
+            "endpoint": "/api/email/get",
+            "subrequest": 2,
+            "stageElapsedMs": 37389,
+            "operationElapsedMs": 5563,
+            "status": null,
+            "code": null,
+            "transportCode": "UND_ERR_SOCKET"
+          },
+          "throughput": 9.27,
+          "p95": 1999.62,
+          "transportErrors": 1,
+          "stopReason": "transport_error"
+        }
+      ]
+    },
+    "debugSourceCopy": {
+      "retained": true,
+      "contains": "public historical index.js only",
+      "reason": "Automatic approval rejected deletion of the exact temporary directory, including the safer nonrecursive attempt. Diagnostic process stopped; no test database or credential was written to this source-copy directory."
+    },
+    "freeArchiveBrowserDiagnostic": {
+      "passed": 80,
+      "cleanupComplete": true,
+      "finalPixelContrast": 17.03170871809761,
+      "qualification": "one complete diagnostic run; cross-run Windows pixel instability remains open"
+    },
+    "freeArchiveBrowserDeliveryRepeat": {
+      "passed": false,
+      "stage": "login form visibility",
+      "deadlineMs": 30000,
+      "cleanupComplete": true
+    }
+  },
+  "logDigests": [
+    {
+      "name": ".tmp-beta-root-regression.log",
+      "sha256": "dda58f13962688eb7f5cef7e161548b5641acf77c337ae2531abed542633b330"
+    },
+    {
+      "name": ".tmp-beta-candidate-tests-final.log",
+      "sha256": "a7c4d910772e0dbb272478976efaa03fb4bdcfc5acf1691861480379a1753e78"
+    },
+    {
+      "name": ".tmp-beta-free-source-smoke.log",
+      "sha256": "4c6bf8a7531d5db51bccab516ef4ee404919d912f9e3ab39f80a82d1c0e765d1"
+    },
+    {
+      "name": ".tmp-beta-free-source-browser-final.log",
+      "sha256": "f096020c9267c9dc0fa660e83525daf4a0120afef791a40df8c8c59da8400566"
+    },
+    {
+      "name": ".tmp-beta-free-build.log",
+      "sha256": "54dad91b5950f0145fd639abeda0a17387470d72b2f174a74b5637370faaf9a4"
+    },
+    {
+      "name": ".tmp-beta-standard-build.log",
+      "sha256": "5a7e030c95e3dc35fd6d761ad90c56226d2b99842c425191ad8bbd6756b20987"
+    },
+    {
+      "name": ".tmp-beta-promotion-regression.log",
+      "sha256": "32fbf8a105275db031caa2b50e885d06fc74d83c72ce6337124cb454c8729325"
+    },
+    {
+      "name": ".tmp-beta-upgrade-final.log",
+      "sha256": "d29107df4edf1b96745bb4e3c757e0fa50e29ff5824b416811d4aa427b589ce3"
+    },
+    {
+      "name": ".tmp-beta-free-archive-smoke.log",
+      "sha256": "4c6bf8a7531d5db51bccab516ef4ee404919d912f9e3ab39f80a82d1c0e765d1"
+    },
+    {
+      "name": ".tmp-beta-free-archive-privacy.log",
+      "sha256": "1b224dab670eac55e74853398f36f7854b8917a96d291f633b03eda044ed3fc2"
+    },
+    {
+      "name": ".tmp-beta-free-extracted-dryrun.log",
+      "sha256": "c281aa6b11d702d7cbe5ddbc703fb2a111d5163eae6409c3f2fe17e6c43ae35b"
+    },
+    {
+      "name": ".tmp-beta-free-capacity.log",
+      "sha256": "cd265690a552d60b3945670c580b0110d6ef4a247d7985dec59961823e0e0cd4"
+    },
+    {
+      "name": ".tmp-beta-free-archive-browser.log",
+      "sha256": "8601404ae496c340c2e7078107bc2095e73f68ff46534e99c5085c54ebe3df87"
+    },
+    {
+      "name": ".tmp-beta-free-archive-browser-final.log",
+      "sha256": "42b1ba02d48113e957a8385c59a998e9dd1449b3ab805dc0d6cea89ee318c83f"
+    },
+    {
+      "name": ".tmp-beta-free-archive-browser-diagnostic.log",
+      "sha256": "f096020c9267c9dc0fa660e83525daf4a0120afef791a40df8c8c59da8400566"
+    },
+    {
+      "name": ".tmp-beta-free-archive-browser-verified.log",
+      "sha256": "7c5ede5a670832018f96ebe8bfbd56daddd02f096ba579ee290f769b6f3490a1"
+    },
+    {
+      "name": ".tmp-beta-free-archive-browser-delivery.log",
+      "sha256": "d3cddb53dfea4a55e5d8fd0ce8a0493f9d866367fec2c8ec4d670c133163d2e1"
+    }
+  ],
+  "adverseObservations": [
+    {
+      "item": "first focused run",
+      "details": "34/35: native Windows taskkill reported all target processes terminated but its command timed out. Serial final run 36/36 passed without changing cleanup semantics."
+    },
+    {
+      "item": "first source browser run",
+      "details": "30s login submit click timeout while other local diagnostics were running. Subsequent isolated run 80/80 passed; no retry or relaxed browser assertion added."
+    },
+    {
+      "item": "first current archive packaging",
+      "details": "Output at checkout root created an untracked temporary staging directory. Final clean-checkout check rejected publication. Repeated with output under an ignored isolated parent."
+    },
+    {
+      "item": "initial remote CI",
+      "details": "d308bda Quality Gates failed at D01/D02 historical runtime startup after root 468/468, Free browser and two independent archive builds passed. Security Audit, offline secret scan and edition boundary passed. Raw job log preserved locally; exact Miniflare module roots and redacted startup diagnostics added."
+    },
+    {
+      "item": "archive browser timing",
+      "details": "Initial desktop-to-320px check observed an intermediate 1104px shell during the 200ms width transition. Two animation frames were insufficient. Added a bounded wait for the actual required table/page geometry without relaxing width, scroll or sibling-text assertions."
+    },
+    {
+      "item": "archive pixel contrast",
+      "details": "Two Windows runs measured 4.248; disabling screenshot animations did not fix it and was reverted. One complete diagnostic run passed 80/80; the saved paragraph image measured 17.03. Keep the 4.5 threshold and leave cross-run pixel instability open."
+    },
+    {
+      "item": "final local archive repeat",
+      "details": "Same final browser code had an earlier complete diagnostic 80/80 pass, but a subsequent Windows run failed to find the login email input within 30s. Preserve this failure; no retries or enlarged login timeout added. Remote feature commit 635531c passed the full original browser suite on both archive runtimes."
+    }
+  ],
+  "remainingBlockers": [
+    "PQC E1-E6 integrated product lifecycle and independent review",
+    "real MX/SMTP/provider webhook/forwarding/attachment/deletion Free cloud acceptance",
+    "cloud memory/concurrency/account daily quotas and real low-end device recovery",
+    "protected candidate deployment, complete same-artifact product evidence and independent sign-off",
+    "final candidate SHA remote CI acceptance"
+  ],
+  "artifact": {
+    "sourceSha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+    "sha256": "558e2a3f9e1fa0d72f842fbeeb32b72f2bedefd9cfcd2e14f0f1f24949a27459",
+    "verified": true,
+    "entry": "free-runtime.js",
+    "bundleSha256": "383f1e6aca8b8fd8bf2ef3eda220014fab13e2618ec5625ee18ecde6a77961c0",
+    "wasmSha256": "4648f96e5677a174acb75bdc27c4c2a2cb342d77b13e3e34bbe45b7cc4e80d2b"
+  },
+  "cloudMailbox": {
+    "sourceSha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+    "sourceDirty": false,
+    "artifactSha256": "558e2a3f9e1fa0d72f842fbeeb32b72f2bedefd9cfcd2e14f0f1f24949a27459",
+    "artifactBinding": {
+      "verified": true,
+      "entry": "free-runtime.js",
+      "bundleSha256": "383f1e6aca8b8fd8bf2ef3eda220014fab13e2618ec5625ee18ecde6a77961c0",
+      "wasmSha256": "4648f96e5677a174acb75bdc27c4c2a2cb342d77b13e3e34bbe45b7cc4e80d2b"
+    },
+    "passed": true,
+    "summary": {
+      "samples": 37,
+      "functionalPassed": true,
+      "traceComplete": true,
+      "http5xx": 0,
+      "networkFailures": 0,
+      "cpuSamples": 37,
+      "cpuP50Ms": 0,
+      "cpuP95Ms": 2,
+      "cpuMaxMs": 2,
+      "freeCpuBudgetMs": 10,
+      "freeCpuBudgetPassed": true,
+      "fullProductAcceptance": false,
+      "durableObject": {
+        "samples": 37,
+        "functionalPassed": true,
+        "traceComplete": true,
+        "http5xx": 0,
+        "networkFailures": 0,
+        "cpuSamples": 37,
+        "cpuP50Ms": 11,
+        "cpuP95Ms": 286,
+        "cpuMaxMs": 437,
+        "freeCpuBudgetMs": 30000,
+        "freeCpuBudgetPassed": true,
+        "fullProductAcceptance": false
+      },
+      "modelsVerified": true
+    },
+    "cleanup": {
+      "tailClosed": true,
+      "durableClassDeleted": true,
+      "workerDeleted": true,
+      "kvDeleted": true,
+      "databaseDeleted": true
+    },
+    "scope": "actual-candidate-API-bundle-with-disposable-cloud-D1-and-KV; no cloud UI or encrypted-mail product acceptance"
+  },
+  "featureCi": {
+    "observedAt": "2027-01-02T17:26:45.490Z",
+    "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+    "runs": [
+      {
+        "id": 53329224305,
+        "name": "Offline Secret Scanning Gate",
+        "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/shijianus/epomail/actions/runs/53329224305",
+        "jobs": [
+          {
+            "name": "Offline Credential & Fixture Gate",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 53329224327,
+        "name": "Edition boundary",
+        "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/shijianus/epomail/actions/runs/53329224327",
+        "jobs": [
+          {
+            "name": "Edition boundary (free and PQC)",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 53329224294,
+        "name": "Security Audit",
+        "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/shijianus/epomail/actions/runs/53329224294",
+        "jobs": [
+          {
+            "name": "Secret scan (working tree + history)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Worker security tests",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 53329224363,
+        "name": "Quality Gates",
+        "sha": "635531c6c8e0b740da4fe1d017719036ce6c7332",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/shijianus/epomail/actions/runs/53329224363",
+        "jobs": [
+          {
+            "name": "Worker (full test suite + deploy dry-run)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Diff hygiene (whitespace & conflict markers)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Secret scan (working tree)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "i18n gates (6-language dictionaries)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Login UI (typecheck + unit tests + build)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Login UI OAuth browser regression (Playwright, local only)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "mail-vue production build",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Backend load and recovery (stateless, isolated local Worker)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Backend load and recovery (durable, isolated local Worker)",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ]
+  }
+}
