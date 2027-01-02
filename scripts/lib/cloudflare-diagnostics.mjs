@@ -95,14 +95,18 @@ export function summarizeCloudSamples(samples, freeConfirmed, cpuBudgetMs = 10) 
     networkFailures: samples.filter(x => x.networkError).length,
     cpuSamples: cpu.length, cpuP50Ms: percentile(0.5), cpuP95Ms: percentile(0.95), cpuMaxMs: cpu.at(-1) ?? null,
     freeCpuBudgetMs: cpuBudgetMs,
-    freeCpuBudgetPassed: freeConfirmed === true && traceComplete && cpu.length === samples.length && cpu.every(n => n <= cpuBudgetMs),
+    freeCpuBudgetPassed: freeConfirmed === true && traceComplete && cpu.length === samples.length && cpu.every(n => n >= 0 && n <= cpuBudgetMs),
     fullProductAcceptance: false };
 }
 
 export function summarizeFreeRuntime(report) {
   const edge = summarizeCloudSamples(report.samples || [], report.freePlan?.confirmed);
-  if (report.runtime !== 'durable') return edge;
   const samples = report.samples || [];
+  if (report.runtime !== 'durable') {
+    const modelsVerified = report.runtime === 'stateless' && samples.length > 0
+      && samples.every(x => x.tail?.executionModel === 'stateless' && !x.durableTail);
+    return { ...edge, modelsVerified, freeCpuBudgetPassed: edge.freeCpuBudgetPassed && modelsVerified };
+  }
   const object = summarizeCloudSamples(samples.map(x => ({ ...x, tail: x.durableTail })), report.freePlan?.confirmed, 30000);
   const expectedClass = report.schema === 'epomail.pqc.free-cloud.v1' ? 'FreePqcVerifier'
     : report.schema === 'epomail.free-cloud-mailbox.v1' ? 'FreeMailRuntime' : 'FreePasswordRuntime';

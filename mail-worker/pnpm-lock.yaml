@@ -39,11 +39,11 @@ importers:
         specifier: ^0.45.4
         version: 0.45.4
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.26
       i18next:
-        specifier: ^25.3.2
-        version: 25.4.2
+        specifier: ^26.3.4
+        version: 26.3.4
       linkedom:
         specifier: ^0.18.15
         version: 0.18.15
@@ -54,8 +54,8 @@ importers:
         specifier: ^6.4.1
         version: 6.4.1(@react-email/render@1.1.2(react-dom@19.1.1(react@19.1.1))(react@19.1.1))
       ua-parser-js:
-        specifier: ^2.0.10
-        version: 2.0.10
+        specifier: ^2.0.11
+        version: 2.0.11
       uuid:
         specifier: ^11.1.1
         version: 11.1.1
@@ -146,10 +146,6 @@ packages:
   '@aws/lambda-invoke-store@0.3.0':
     resolution: {integrity: sha512-sl4Bm6yiMNYrZKkqqDFWN0UfnWhlS8ivKxrYl+6t0gCLrqr8y3B2IqZZbFRkfaVVp7C/baApyh71P+LeE1A2sQ==}
     engines: {node: '>=18.0.0'}
-
-  '@babel/runtime@7.28.3':
-    resolution: {integrity: sha512-9uIQ10o0WGdpP6GDhXcdOJPJuDgFtIDtN/9+ArJQ2NAfAmiuhTQdzkaTGR33v43GYS2UrSA0eX2pPPHoFVvpxA==}
-    engines: {node: '>=6.9.0'}
 
   '@cloudflare/kv-asset-handler@0.4.1':
     resolution: {integrity: sha512-Nu8ahitGFFJztxUml9oD/DLb7Z28C8cd8F46IVQ7y5Btz575pvMY8AqZsXkX7Gds29eCKdMgIHjIvzskHgPSFg==}
@@ -1538,8 +1534,8 @@ packages:
   glob-to-regexp@0.4.1:
     resolution: {integrity: sha512-lkX1HJXwyMcprw/5YUZc2s7DrpAiHB21/V+E1rHUrVNokkvB6bqMzT0VfV6/86ZNabt1k14YOIaT7nDvOX3Iiw==}
 
-  hono@4.13.18:
-    resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   html-escaper@3.0.3:
@@ -1555,10 +1551,10 @@ packages:
   htmlparser2@8.0.2:
     resolution: {integrity: sha512-GYdjWKDkbRLkZ5geuHs5NY1puJ+PXwP7+fHPRz06Eirsb9ugf6d8kkXav6ADhcODhFFPMIXyxkxSuMf3D6NCFA==}
 
-  i18next@25.4.2:
-    resolution: {integrity: sha512-gD4T25a6ovNXsfXY1TwHXXXLnD/K2t99jyYMCSimSCBnBRJVQr5j+VAaU83RJCPzrTGhVQ6dqIga66xO2rtd5g==}
+  i18next@26.3.4:
+    resolution: {integrity: sha512-pa7m0d7pBDqGHZxljT+WPFeyFgQ7P7SciPPo1tTqYuO0z4sqADYhwnBESmmGp/wEof1inwdls/k8ZgTg8rxFHA==}
     peerDependencies:
-      typescript: ^5
+      typescript: ^5 || ^6
     peerDependenciesMeta:
       typescript:
         optional: true
@@ -1765,8 +1761,8 @@ packages:
   ua-is-frozen@0.1.2:
     resolution: {integrity: sha512-RwKDW2p3iyWn4UbaxpP2+VxwqXh0jpvdxsYpZ5j/MLLiQOfbsV5shpgQiw93+KMYQPcteeMQ289MaAFzs3G9pw==}
 
-  ua-parser-js@2.0.10:
-    resolution: {integrity: sha512-t+3Ktbq0Ies2vaSezfOaWiolH4OigQIO1dk+1xDpOydB1COVPocVYOrEV5rqZ0kFY9XYG1v9LutCyMgYBpABcw==}
+  ua-parser-js@2.0.11:
+    resolution: {integrity: sha512-psggL9R6FzKvSinyTHEMZZWqFFqmcEidWD38AJm6/Axk0TUyrIyeK/MKUhZCf/2xCVRqAgr1fBNspE1bxmUTyg==}
     hasBin: true
 
   uhyphen@0.2.0:
@@ -2087,8 +2083,6 @@ snapshots:
       tslib: 2.8.1
 
   '@aws/lambda-invoke-store@0.3.0': {}
-
-  '@babel/runtime@7.28.3': {}
 
   '@cloudflare/kv-asset-handler@0.4.1':
     dependencies:
@@ -3014,7 +3008,7 @@ snapshots:
 
   glob-to-regexp@0.4.1: {}
 
-  hono@4.13.18: {}
+  hono@4.13.26: {}
 
   html-escaper@3.0.3: {}
 
@@ -3042,9 +3036,7 @@ snapshots:
       entities: 4.5.0
     optional: true
 
-  i18next@25.4.2:
-    dependencies:
-      '@babel/runtime': 7.28.3
+  i18next@26.3.4: {}
 
   is-arrayish@0.3.2: {}
 
@@ -3311,7 +3303,7 @@ snapshots:
 
   ua-is-frozen@0.1.2: {}
 
-  ua-parser-js@2.0.10:
+  ua-parser-js@2.0.11:
     dependencies:
       detect-europe-js: 0.1.2
       is-standalone-pwa: 0.1.1

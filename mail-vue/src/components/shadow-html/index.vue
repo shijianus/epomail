@@ -157,13 +157,15 @@ function layoutTables() {
     const available = Math.min(hostWidth, parent.clientWidth || hostWidth);
     if (table.getBoundingClientRect().width > available + 1) {
       if (scroller) {
-        scroller.style.maxWidth = available + 'px';
+        scroller.style.maxWidth = `min(100%, ${available}px)`;
         continue;
       }
       const wrapper = document.createElement('div');
       wrapper.className = 'mail-table-scroll';
       wrapper.tabIndex = 0;
-      wrapper.style.maxWidth = available + 'px';
+      // Clamp immediately on viewport shrink, before ResizeObserver's next
+      // delivery, rather than keeping a stale desktop pixel ceiling.
+      wrapper.style.maxWidth = `min(100%, ${available}px)`;
       table.replaceWith(wrapper);
       wrapper.append(table);
       scrollContainers.set(table, wrapper);

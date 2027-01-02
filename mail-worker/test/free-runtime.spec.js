@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 const fakes = vi.hoisted(() => ({ fetch: vi.fn(), scheduled: vi.fn(), email: vi.fn() }));
-vi.mock('../src/index.js', () => ({ default: fakes }));
+vi.mock('../src/index.js', () => ({ default: fakes, withSecurityHeaders: response => response }));
 import worker, { FreeMailRuntime, usesFreeRuntime } from '../src/free-runtime.js';
 
 describe('opt-in Free execution boundary', () => {
@@ -28,6 +28,14 @@ describe('opt-in Free execution boundary', () => {
     fakes.fetch.mockResolvedValue(new Response('edge'));
     await worker.fetch(request, env, ctx);
     expect(fakes.fetch).toHaveBeenCalledWith(request, env, ctx);
+  });
+  it('returns a retryable private failure when the object rejects, without leaking or falling back', async () => {
+    const env = { FREE_MAIL_RUNTIME: { idFromName: () => 'one', get: () => ({ fetch: vi.fn().mockRejectedValue(Error('private runtime details')) }) } };
+    const response = await worker.fetch(new Request('https://example.com/api/login'), env, {});
+    expect(response.status).toBe(503); expect(response.headers.get('Retry-After')).toBe('5');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.text()).not.toContain('private runtime details');
+    expect(fakes.fetch).not.toHaveBeenCalled();
   });
   it('does not reimplement the application or persist credentials in the object', async () => {
     const ctx = { storage: { put: vi.fn() } }, env = {};

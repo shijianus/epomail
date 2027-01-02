@@ -7,11 +7,13 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { cloudflareClient, tailWorker, verifyFreePlan, waitForDiagnosticReady, summarizeFreeRuntime, deleteDiagnosticWorker, cloudEvidenceIdentity } from '../scripts/lib/cloudflare-diagnostics.mjs';
+import { verifyCloudMailboxArtifact } from '../scripts/lib/cloud-mailbox-artifact.mjs';
 
 const { values } = parseArgs({ options: { account: { type: 'string' }, report: { type: 'string' }, artifact: { type: 'string' }, bundle: { type: 'string' }, entry: { type: 'string', default: 'index.js' }, runtime: { type: 'string', default: 'stateless' }, logins: { type: 'string', default: '10' } } });
 if (!values.report || !values.bundle) throw Error('--bundle and --report are required');
 if (!['stateless', 'durable'].includes(values.runtime)) throw Error('Invalid runtime');
 const durable = values.runtime === 'durable', loginCount = Number(values.logins);
+if (values.entry !== (durable ? 'free-runtime.js' : 'index.js')) throw Error('Entry must match the selected execution runtime');
 if (!Number.isSafeInteger(loginCount) || loginCount < 10 || loginCount > 120) throw Error('Logins must be 10–120');
 const api = await cloudflareClient(values.account);
 const name = `epomail-free-probe-${randomUUID().slice(0, 8)}`;
@@ -52,7 +54,6 @@ function data(result) {
   return result.json.data;
 }
 try {
-  attempted = true; report.freePlan = await verifyFreePlan(api, name);
   if (!['index.js', 'free-runtime.js'].includes(values.entry)) throw Error('Unexpected candidate entry');
   const script = await readFile(path.join(values.bundle, values.entry));
   const modules = (await readdir(values.bundle)).filter(x => x.endsWith('.wasm'));
@@ -61,6 +62,10 @@ try {
   assert.equal(createHash('sha256').update(wasm).digest('hex'), createHash('sha256').update(await readFile('mail-worker/src/utils/pbkdf2-sha256.wasm')).digest('hex'));
   report.bundle = { sha256: createHash('sha256').update(script).digest('hex'), bytes: script.length,
     wasmSha256: createHash('sha256').update(wasm).digest('hex') };
+  if (values.artifact) report.artifactBinding = verifyCloudMailboxArtifact(values.artifact, {
+    sourceSha: report.sourceSha, sourceDirty: report.sourceDirty, entry: values.entry, script, wasmName: modules[0], wasm
+  });
+  attempted = true; report.freePlan = await verifyFreePlan(api, name);
   database = await api('/d1/database', { method: 'POST', body: { name } });
   namespace = await api('/storage/kv/namespaces', { method: 'POST', body: { title: name } });
   bindings.push(...['USER_DB', 'MAIL_DB', 'db'].map(name => ({ type: 'd1', name, id: database.uuid })), { type: 'kv_namespace', name: 'kv', namespace_id: namespace.id });

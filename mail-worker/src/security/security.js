@@ -7,6 +7,7 @@ import app from '../hono/hono';
 import { isAdminUser } from '../utils/admin-utils';
 import { authVersionOf } from '../utils/one-time-credential.js';
 import { refreshSessionAuthInfo, readVerifiedBearerSession, revokeAllUserSessions } from '../utils/session-auth-store.js';
+import { limitRequestBody } from './request-body-limit.js';
 
 const exclude = [
 	'/login',
@@ -241,3 +242,7 @@ app.use('*', async (c, next) => {
 
 	return await next();
 });
+
+// Public routes reach this before their parser; protected routes authenticate
+// first, so an anonymous upload cannot allocate the larger mail/image budget.
+app.use('*', limitRequestBody);

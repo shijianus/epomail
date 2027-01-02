@@ -1,0 +1,130 @@
+{
+  "observedAt": "2027-01-02T13:39:33.066Z",
+  "scope": "local independent security and beta-gate re-audit; no cloud deployment or full product approval",
+  "baseSha": "0c5737ad93df3b8c7652ec9cbabd1e5c1da7578e",
+  "rootNode": {
+    "tests": 468,
+    "passed": 468,
+    "skipped": 0
+  },
+  "workerRuns": [
+    {
+      "files": 5,
+      "tests": 69,
+      "passed": 69
+    },
+    {
+      "files": 5,
+      "tests": 20,
+      "passed": 20
+    },
+    {
+      "files": 4,
+      "tests": 30,
+      "passed": 30
+    }
+  ],
+  "smoke": {
+    "stateless": {
+      "passed": 30,
+      "cleanupComplete": true
+    },
+    "durable": {
+      "passed": 30,
+      "cleanupComplete": true
+    }
+  },
+  "privacy": {
+    "passed": 11,
+    "cleanupComplete": true
+  },
+  "artifactGate": {
+    "passed": 32
+  },
+  "dependencyAudit": {
+    "worker": 0,
+    "vue": 0,
+    "login": 0,
+    "scope": "production dependencies; npm advisory database"
+  },
+  "i18n": {
+    "vueKeysPerLocale": 3320,
+    "workerKeysPerLocale": 1950,
+    "languages": 6,
+    "missingReferences": 0,
+    "suspiciousVisibleLiterals": 0
+  },
+  "secrets": {
+    "trackedFilesAtLastScan": 1570,
+    "findings": 0,
+    "historyBlobs": 6231,
+    "historyFindings": 0,
+    "providerCredentialRetirementVerified": false
+  },
+  "logDigests": [
+    {
+      "name": ".audit-root-complete.log",
+      "sha256": "155a696053d1ab77c239b175a4da7b110b9635036e0e556d00d37c1c72423d61"
+    },
+    {
+      "name": ".audit-worker-tests.log",
+      "sha256": "81c64830ba379ecfa1dff25b0ccf5ee8c7e769fcafb7e96205c408f6c521663c"
+    },
+    {
+      "name": ".audit-worker-extra.log",
+      "sha256": "d9a7157d63255104a82f47c1e8c6e756d3fc48adc7dbb75e04f7894325f3456a"
+    },
+    {
+      "name": ".audit-auth-order-final.log",
+      "sha256": "d3eb390ccad44159cc1c9c41b08c91c9a8eb798a703f4cc2967752248bde3b57"
+    },
+    {
+      "name": ".audit-standard-smoke-order.log",
+      "sha256": "4c6bf8a7531d5db51bccab516ef4ee404919d912f9e3ab39f80a82d1c0e765d1"
+    },
+    {
+      "name": ".audit-free-smoke-order.log",
+      "sha256": "4c6bf8a7531d5db51bccab516ef4ee404919d912f9e3ab39f80a82d1c0e765d1"
+    },
+    {
+      "name": ".audit-privacy-accepted.log",
+      "sha256": "1b224dab670eac55e74853398f36f7854b8917a96d291f633b03eda044ed3fc2"
+    },
+    {
+      "name": ".audit-artifact-gates-complete.log",
+      "sha256": "7a56ae7f957d4db147c28023d8e1a7b5412fb656c72beb4902b21faec0a60231"
+    }
+  ],
+  "adverseObservations": [
+    {
+      "item": "initial root run",
+      "details": "Chromium headless shell ICU launch failure and Windows PowerShell module path failure; complete Chromium and native Windows PowerShell modules used on final 468/468 run"
+    },
+    {
+      "item": "request rejection HTTP regression",
+      "details": "Initial cancel() caused ECONNRESET; removed cancellation. Node fetch pooled closing socket after rejected upload, including Free entry. Dedicated nonpooled HTTP clients test rejected uploads, ordinary client then completes 30/30. No retries added."
+    },
+    {
+      "item": "archive test setup",
+      "details": "GNU tar rejected absolute Windows drive path; switched archive basename with cwd. One subsequent assertion expected differs instead of differ; corrected expected error. Final archive/gate regressions pass."
+    },
+    {
+      "item": "initial dependency install",
+      "details": "Unpinned local pnpm stalled; stopped the exact task process and completed with repository-pinned pnpm 10.34.5."
+    }
+  ],
+  "temporaryPoolPaths": [
+    {
+      "name": "miniflare-59a9b10b9d5166911878941a16688c2b",
+      "exists": false
+    },
+    {
+      "name": "miniflare-792963c8cbcfdd4745e77d186d0a584c",
+      "exists": false
+    },
+    {
+      "name": "miniflare-ea79b6f261877a20e8619687a82b673f",
+      "exists": false
+    }
+  ]
+}

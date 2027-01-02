@@ -245,6 +245,11 @@ async function checkOrdinaryMailLayout(page) {
 	await page.waitForFunction(() => document.documentElement.classList.contains('dark') &&
 		!document.documentElement.hasAttribute('data-theme-to'));
 	await page.setViewportSize({ width: 320, height: 812 });
+	// Viewport emulation resolves before resize events, Vue's responsive state
+	// and the reader's ResizeObserver have all committed their next layout.
+	await reader.evaluate(async () => {
+		await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	});
 	const geometry = await reader.evaluate(body => {
 		const [wide, medium] = body.querySelectorAll('table');
 		const paragraph = body.querySelector('p');

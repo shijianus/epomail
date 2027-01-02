@@ -1,0 +1,39 @@
+{
+  "observedAt": "2027-01-02T13:12:11.035Z",
+  "historicalResources": {
+    "decision": "PASS_FREE_RESOURCE_CHECKS",
+    "fullProductAcceptance": false
+  },
+  "mutation": {
+    "description": "Remove runtime and all durableTail observations from copies of original final reports",
+    "beforeFix": "PASS_FREE_RESOURCE_CHECKS",
+    "afterFix": "BLOCK",
+    "blocking": [
+      {
+        "id": "password",
+        "reason": "Explicitly identify the measured execution runtime"
+      },
+      {
+        "id": "password",
+        "reason": "Every measured invocation must fit its verified Free execution budget (edge 10 ms; SQLite object 30000 ms)"
+      },
+      {
+        "id": "pqc",
+        "reason": "Explicitly identify the measured execution runtime"
+      },
+      {
+        "id": "pqc",
+        "reason": "Every measured invocation must fit its verified Free execution budget (edge 10 ms; SQLite object 30000 ms)"
+      },
+      {
+        "id": "mailbox",
+        "reason": "Explicitly identify the measured execution runtime"
+      },
+      {
+        "id": "mailbox",
+        "reason": "Every measured invocation must fit its verified Free execution budget (edge 10 ms; SQLite object 30000 ms)"
+      }
+    ]
+  },
+  "originalReportsModified": false
+}

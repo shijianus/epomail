@@ -30,6 +30,12 @@ node scripts/package-candidate.mjs "$raw" "$release/frozen" "$sha"
 - Environment variable `EPOMAIL_STAGING_ACCOUNT_ID` 指定 Staging 所在的 Cloudflare 账户。Environment secret `EPOMAIL_STAGING_DEPLOYMENTS_TOKEN` 供核验步骤读取该账户的 Worker 部署元数据。按账户和 Worker 限制读取范围。工作流从候选仓库配置读取 Staging Worker 名称。
 - Environment secret `EPOMAIL_PUBLIC_BETA_EVIDENCE` 保存本次 `mail-public-beta` 的完整 JSON 证据清单。审核人核对各项原始证据、执行人与复核人、候选 SHA、构建摘要、Staging 部署及版本 ID 后更新此值。真实收发信、Webhook、恢复、性能、调度和启用的外部登录均依照[公测执行计划](PUBLIC-BETA-EXECUTION-PLAN.md)验收。
 
+证据模板通过 `node scripts/public-beta-gate.mjs --template --scope mail-public-beta` 生成。检查器从候选 Git 提交中的 `.epomail-edition.json` 读取版本类别；清单必须匹配该 `edition`，并声明 `executionRuntime`（`stateless` 或 `durable`）。声明 Workers Free 时，三份云端资源证据的运行时必须与此一致；缺失运行时、把对象日志当作边缘日志、残留对象日志或负 CPU 值均阻断。资源通过仍不代表产品验收。
+
+邮箱云端探针的 `--artifact` 会校验归档的 `SOURCE_SHA`、入口配置、实际 Worker 和 Wasm 字节；工作树必须干净。其 `artifactBinding` 与实际执行包摘要一起进入证据，Free 产品门禁要求这些字段匹配。仅计算任意压缩包的 SHA-256 无法构成实际运行制品的绑定。归档校验先于云端临时资源操作；校验通过不代表真实邮件链路、容量或产品验收已完成。
+
+`pqc` 候选额外要求 `pqc:e0` 至 `pqc:e6`、`pqc:device-recovery` 和 `pqc:independent-review` 九项 Staging 证据，绑定同一提交、归档、版本及部署，并由不同于执行人的复核人签收。已有普通邮箱证据无法替代这些项，内部试用也不自动豁免。此门禁补强不改变现有发布分支限制：`pqc/*` 仍不进入普通版 promotion。
+
 ## 发布顺序
 
 1. 在选定发布分支上，让同一 SHA 的 Quality Gates、Security Audit 和 Offline Secret Scanning Gate 最近一次 push 检查全部通过。Quality Gates 分别预检仓库和解包后的 Staging 配置。用该次运行的 `epomail-candidate.tar.gz` 与 SHA-256 部署到隔离 Staging 并验收。

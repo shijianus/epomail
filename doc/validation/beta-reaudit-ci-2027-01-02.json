@@ -1,0 +1,97 @@
+{
+  "observedAt": "2027-01-02T13:13:19.307Z",
+  "sha": "0c5737ad93df3b8c7652ec9cbabd1e5c1da7578e",
+  "runs": [
+    {
+      "name": "Edition boundary",
+      "id": 53294532525,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53294532525"
+    },
+    {
+      "name": "Offline Secret Scanning Gate",
+      "id": 53294532556,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53294532556"
+    },
+    {
+      "name": "Security Audit",
+      "id": 53294532582,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53294532582"
+    },
+    {
+      "name": "Quality Gates",
+      "id": 53294532506,
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53294532506"
+    }
+  ],
+  "jobs": [
+    {
+      "id": 165046320438,
+      "name": "Secret scan (working tree)",
+      "conclusion": "success",
+      "failedSteps": []
+    },
+    {
+      "id": 165046320642,
+      "name": "i18n gates (6-language dictionaries)",
+      "conclusion": "success",
+      "failedSteps": []
+    },
+    {
+      "id": 165046320682,
+      "name": "Login UI (typecheck + unit tests + build)",
+      "conclusion": "success",
+      "failedSteps": []
+    },
+    {
+      "id": 165046320697,
+      "name": "Diff hygiene (whitespace & conflict markers)",
+      "conclusion": "success",
+      "failedSteps": []
+    },
+    {
+      "id": 165046320783,
+      "name": "Worker (full test suite + deploy dry-run)",
+      "conclusion": "failure",
+      "failedSteps": [
+        {
+          "name": "Freeze two independent builds and compare the release archives",
+          "number": 20
+        }
+      ]
+    },
+    {
+      "id": 165046522559,
+      "name": "Login UI OAuth browser regression (Playwright, local only)",
+      "conclusion": "success",
+      "failedSteps": []
+    },
+    {
+      "id": 165046522599,
+      "name": "mail-vue production build",
+      "conclusion": "success",
+      "failedSteps": []
+    },
+    {
+      "id": 165048664492,
+      "name": "Backend load and recovery (isolated local Worker)",
+      "conclusion": "skipped",
+      "failedSteps": []
+    }
+  ],
+  "logEvidence": {
+    "runId": 53294532506,
+    "jobId": 165046320783,
+    "logTime": "2027-01-02T12:09:19.5397715Z",
+    "error": "Error: ENOENT: no such file or directory, open '/home/runner/work/epomail/epomail/mail-worker/dist/.vite/manifest.json'",
+    "source": "Authenticated read-only GitHub job log; credentials and log-download URLs not retained"
+  },
+  "newCommitRemoteCiVerified": false
+}

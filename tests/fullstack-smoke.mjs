@@ -20,6 +20,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { request as httpRequest } from 'node:http';
 import { withLocalStack } from './helpers/local-stack.mjs';
 
 async function call(base, pathname, options = {}) {
@@ -30,11 +31,31 @@ async function call(base, pathname, options = {}) {
 			...(options.headers || {})
 		},
 		signal: AbortSignal.timeout(30000)
-	});
+	}).catch(error => { throw new Error(`HTTP request failed: ${options.method || 'GET'} ${pathname}`, { cause: error }); });
 	const body = await res.text();
 	let json = null;
 	try { json = JSON.parse(body); } catch (_) {}
 	return { status: res.status, body, json };
+}
+
+// Rejected uploads use disposable HTTP connections. Node fetch can reuse a
+// socket that the native workerd bridge is still closing after an early 413.
+// Following healthy requests keep the normal client and prove isolation.
+async function rejectedUpload(base, pathname, size, knownLength) {
+	return new Promise((resolve, reject) => {
+		const req = httpRequest(base + pathname, {
+			method: 'POST', agent: false,
+			headers: { 'content-type': 'application/json', ...(knownLength ? { 'content-length': String(size) } : {}) }
+		}, res => {
+			let text = '';
+			res.setEncoding('utf8'); res.on('data', value => { text += value; });
+			res.once('error', reject);
+			res.once('end', () => { try { resolve({ status: res.statusCode, json: JSON.parse(text) }); } catch (error) { reject(error); } });
+		});
+		req.once('error', reject);
+		req.setTimeout(30000, () => req.destroy(new Error('Rejected upload timed out')));
+		req.write(new Uint8Array(size)); req.end();
+	});
 }
 
 const results = [];
@@ -49,6 +70,18 @@ function check(name, fn) {
 }
 
 await withLocalStack(async ({ base, jwtSecret }) => {
+	for (const [path, size] of [['/api/login', 65537], ['/webhooks', 1048577]]) {
+		const oversized = await rejectedUpload(base, path, size, true);
+		check(`oversized ${path} is rejected before parsing or credentials`, () => {
+			assert.equal(oversized.status, 413);
+			assert.equal(oversized.json?.errorCode, 'REQUEST_BODY_TOO_LARGE');
+		});
+	}
+	const streamed = await rejectedUpload(base, '/api/login', 65537, false);
+	check('unknown-length oversized login receives HTTP 413', () => {
+		assert.equal(streamed.status, 413);
+		assert.equal(streamed.json?.errorCode, 'REQUEST_BODY_TOO_LARGE');
+	});
 
 	// 1. Cold start: the only bootstrap call is /api/init with the secret header.
 	const init1 = await call(base, '/api/init', {
@@ -350,6 +383,9 @@ await withLocalStack(async ({ base, jwtSecret }) => {
 		assert.match(loginHtml, /<div id="root">/);
 	});
 
+}).catch(error => {
+	console.error(results.join('\n'));
+	throw error;
 });
 
 console.log(results.join('\n'));

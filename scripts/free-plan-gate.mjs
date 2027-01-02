@@ -20,6 +20,7 @@ export function evaluateFreePlanEvidence(reports) {
     require(Number.isFinite(date) && date <= Date.now() && Date.now() - date <= 7 * 86400000, id, 'Evidence must be observed within the last seven days');
     require(report.freePlan?.confirmed === true && report.freePlan?.code === 100328 && report.freePlan?.subscriptionChanged === false,
       id, 'Cloudflare must confirm the Free account restriction');
+    require(['stateless', 'durable'].includes(report.runtime), id, 'Explicitly identify the measured execution runtime');
     const samples = Array.isArray(report.samples) ? report.samples : [];
     const summary = summaries[id] = summarizeFreeRuntime({ ...report, samples });
     require(samples.length >= minimum, id, `At least ${minimum} actual cloud samples are required`);

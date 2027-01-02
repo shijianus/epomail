@@ -25,12 +25,12 @@
 		"@noble/hashes": "1.8.0",
 		"dayjs": "^1.11.13",
 		"drizzle-orm": "^0.45.4",
-		"hono": "^4.13.18",
-		"i18next": "^25.3.2",
+		"hono": "^4.13.26",
+		"i18next": "^26.3.4",
 		"linkedom": "^0.18.15",
 		"postal-mime": "^2.4.3",
 		"resend": "^6.4.1",
-		"ua-parser-js": "^2.0.10",
+		"ua-parser-js": "^2.0.11",
 		"uuid": "^11.1.1"
 	},
 	"pnpm": {

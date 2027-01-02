@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import application from './index.js';
+import application, { withSecurityHeaders } from './index.js';
 
 // Opt-in Free deployment entrypoint. SQLite Durable Objects are supported on
 // Workers Free with a different documented CPU budget. Keep the existing
@@ -32,11 +32,20 @@ export class FreeMailRuntime extends DurableObject {
 export default {
   async fetch(request, env, ctx) {
     if (!env.FREE_MAIL_RUNTIME) {
-      return Response.json({ code: 503, errorCode: 'free_runtime_unavailable' }, {
+      return withSecurityHeaders(Response.json({ code: 503, errorCode: 'free_runtime_unavailable' }, {
         status: 503, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
-      });
+      }), request);
     }
-    if (usesFreeRuntime(new URL(request.url).pathname)) return runtime(env).fetch(request);
+    if (usesFreeRuntime(new URL(request.url).pathname)) {
+      try { return await runtime(env).fetch(request); }
+      catch {
+        // An overloaded/restarting object must not leak a platform exception,
+        // trigger an edge fallback, or encourage immediate client retries.
+        return withSecurityHeaders(Response.json({ code: 503, errorCode: 'free_runtime_unavailable' }, {
+          status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '5' }
+        }), request);
+      }
+    }
     return application.fetch(request, env, ctx);
   },
   // Inbound SMTP remains on the existing handler until its forwarding and

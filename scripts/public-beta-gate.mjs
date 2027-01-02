@@ -39,21 +39,27 @@ const PROVIDERS = new Set(['google', 'github', 'apple', 'microsoft', 'linuxdo', 
 const present = value => typeof value === 'string' && value.trim() !== '';
 const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
 
-function requiredGates(scope) {
+function requiredGates(scope, edition) {
   const pilot = scope === 'internal-pilot';
   const gates = new Map(Object.entries(REQUIRED).filter(([id]) => !pilot || !PILOT_EXCLUSIONS.has(id)));
   if (pilot) gates.set('pilot-isolation', 'staging');
   else gates.set('credential-retirement', 'candidate');
+  if (edition === 'pqc') {
+    for (const id of ['e0', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'device-recovery', 'independent-review']) {
+      gates.set(`pqc:${id}`, 'staging');
+    }
+  }
   return gates;
 }
 
-export function createEvidenceTemplate(sha, scope) {
+export function createEvidenceTemplate(sha, scope, edition) {
   if (!['mail-public-beta', 'internal-pilot'].includes(scope)) throw new Error('Select a valid release scope');
+  if (!['free', 'pqc'].includes(edition)) throw new Error('Select the trusted source edition');
   return {
-    schemaVersion: 1, scope, sha, artifactSha256: '', stagingOrigin: '',
+    schemaVersion: 1, scope, edition, executionRuntime: '', sha, artifactSha256: '', stagingOrigin: '',
     hostingPlan: 'workers-free', freePlanReports: null,
     stagingVersionId: '', stagingDeploymentId: '', oauthProviders: [],
-    gates: Array.from(requiredGates(scope), ([id, environment]) => ({
+    gates: Array.from(requiredGates(scope, edition), ([id, environment]) => ({
       id, environment, sha, status: 'NOT_RUN', owner: '', reviewer: '',
       reference: '', observedAt: '', artifactSha256: '',
       ...(environment === 'staging' && { versionId: '', deploymentId: '' }),
@@ -65,20 +71,23 @@ export function createEvidenceTemplate(sha, scope) {
   };
 }
 
-export function evaluateBetaEvidence(evidence, { sha, scope }) {
+export function evaluateBetaEvidence(evidence, { sha, scope, edition }) {
   const blocking = [];
   const now = Date.now();
   const require = (condition, id, reason) => {
     if (!condition) blocking.push({ id, reason });
   };
   const pilot = scope === 'internal-pilot';
-  const expected = requiredGates(scope);
+  const expected = requiredGates(scope, edition);
   require(scope === 'mail-public-beta' || pilot, 'scope', 'Expected mail-public-beta or internal-pilot');
   require(SHA.test(sha ?? ''), 'candidate', 'Expected a full candidate Git SHA');
+  require(['free', 'pqc'].includes(edition), 'edition', 'A trusted candidate source edition is required');
   if (!isRecord(evidence)) return { decision: 'BLOCK', blocking: [{ id: 'manifest', reason: 'Evidence manifest is missing or invalid' }] };
 
   require(evidence.schemaVersion === 1, 'manifest', 'Expected schemaVersion 1');
   require(evidence.scope === scope, 'scope', 'Evidence scope must equal requested scope');
+  require(evidence.edition === edition, 'edition', 'Evidence must match the trusted candidate source edition');
+  require(['stateless', 'durable'].includes(evidence.executionRuntime), 'runtime', 'Declare the candidate execution runtime');
   require(evidence.sha === sha, 'candidate', 'Evidence belongs to a different commit');
   require(['workers-free', 'workers-paid'].includes(evidence.hostingPlan), 'hosting-plan', 'Declare the verified hosting plan');
   if (evidence.hostingPlan === 'workers-free') {
@@ -89,6 +98,14 @@ export function evaluateBetaEvidence(evidence, { sha, scope }) {
       return report?.sourceSha === sha && report?.sourceDirty === false && DIGEST.test(report?.artifactSha256 || '')
         && report.artifactSha256 === evidence.artifactSha256;
     }), 'free-plan-source', 'Free observations must identify the same clean candidate SHA and accepted artifact');
+    require(['password', 'pqc', 'mailbox'].every(id => evidence.freePlanReports?.[id]?.runtime === evidence.executionRuntime),
+      'free-plan-runtime', 'Free observations must match the accepted candidate execution runtime');
+    const mailbox = evidence.freePlanReports?.mailbox;
+    require(mailbox?.artifactBinding?.verified === true
+      && mailbox.artifactBinding.entry === (evidence.executionRuntime === 'durable' ? 'free-runtime.js' : 'index.js')
+      && DIGEST.test(mailbox.bundle?.sha256 || '') && mailbox.artifactBinding.bundleSha256 === mailbox.bundle.sha256
+      && DIGEST.test(mailbox.bundle?.wasmSha256 || '') && mailbox.artifactBinding.wasmSha256 === mailbox.bundle.wasmSha256,
+      'free-plan-artifact', 'The measured mailbox Worker and module bytes must be verified against the accepted archive');
   }
   require(DIGEST.test(evidence.artifactSha256 ?? ''), 'artifact', 'Missing SHA-256 of candidate artifact');
   require(present(evidence.stagingOrigin), 'staging', 'Missing accepted staging origin');
@@ -127,6 +144,10 @@ export function evaluateBetaEvidence(evidence, { sha, scope }) {
     require(row.sha === sha && row.environment === environment, id, 'Evidence has a different SHA or environment');
     require(present(row.owner) && present(row.reviewer) && present(row.reference), id,
       'Include the owner, reviewer and evidence reference');
+    if (id.startsWith('pqc:')) {
+      require(normalizeActor(row.owner) && normalizeActor(row.reviewer)
+        && normalizeActor(row.owner) !== normalizeActor(row.reviewer), id, 'PQC product evidence requires an independent reviewer');
+    }
     require(present(row.observedAt) && Date.parse(row.observedAt) <= now, id,
       'Include a valid verification time no later than the current time');
     if (id === 'credential-retirement') {
@@ -260,8 +281,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       }
     });
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    // Resolve from the committed source, never from the submitter's evidence.
+    const sourceEdition = JSON.parse(execFileSync('git', ['show', `${sha}:.epomail-edition.json`], { encoding: 'utf8' }));
+    if (sourceEdition.schema !== 1 || !['free', 'pqc'].includes(sourceEdition.edition)) throw new Error('Invalid committed source edition');
+    const edition = sourceEdition.edition;
     if (values.template) {
-      console.log(JSON.stringify(createEvidenceTemplate(sha, values.scope), null, 2));
+      console.log(JSON.stringify(createEvidenceTemplate(sha, values.scope, edition), null, 2));
       process.exit(0);
     }
     if (!values.evidence || !values.artifact || !values['staging-origin']) {
@@ -271,7 +296,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       throw new Error('Evaluate evidence in a clean checkout of the candidate');
     }
     const evidence = JSON.parse(readFileSync(values.evidence, 'utf8'));
-    const result = evaluateBetaEvidence(evidence, { sha, scope: values.scope });
+    const result = evaluateBetaEvidence(evidence, { sha, scope: values.scope, edition });
     if (result.decision !== 'BLOCK') {
       if (await sha256File(values.artifact) !== evidence.artifactSha256) {
         result.blocking.push({ id: 'artifact', reason: 'Archive checksum differs from accepted candidate' });

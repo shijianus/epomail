@@ -19,7 +19,7 @@ function manifest(scope = 'mail-public-beta', oauthProviders = []) {
   const ids = [...candidateIds, ...stagingIds, ...(scope === 'internal-pilot' ? ['pilot-isolation'] : fullOnly),
     ...oauthProviders.map(provider => `oauth:${provider}`)];
   return {
-    schemaVersion: 1, scope, sha, artifactSha256, hostingPlan: 'workers-paid', stagingOrigin: 'https://staging.example.test',
+    schemaVersion: 1, scope, edition: 'free', executionRuntime: 'stateless', sha, artifactSha256, hostingPlan: 'workers-paid', stagingOrigin: 'https://staging.example.test',
     stagingVersionId, stagingDeploymentId, oauthProviders,
     gates: ids.map(id => ({
       id, status: 'PASS', sha, artifactSha256, environment: candidateIds.includes(id) || id === 'credential-retirement' ? 'candidate' : 'staging',
@@ -54,7 +54,7 @@ function routeRequests(staging, control = () => ({ success: true, result: { depl
 
 test('mail public beta requires every applicable gate, including each enabled IdP', () => {
   const evidence = manifest('mail-public-beta', ['google', 'github']);
-  const options = { sha, scope: evidence.scope };
+  const options = { sha, edition: 'free', scope: evidence.scope };
   assert.equal(evaluateBetaEvidence(evidence, options).decision, 'GO_PUBLIC_BETA');
   evidence.gates = evidence.gates.filter(row => !['webhook', 'oauth:github'].includes(row.id));
   const result = evaluateBetaEvidence(evidence, options);
@@ -62,23 +62,50 @@ test('mail public beta requires every applicable gate, including each enabled Id
   assert.deepEqual(result.blocking.map(row => row.id), ['webhook', 'oauth:github']);
 });
 
+test('PQC source cannot inherit ordinary-mail approval or opt out by relabeling the evidence', () => {
+  const evidence = manifest();
+  const options = { sha, scope: evidence.scope, edition: 'pqc' };
+  let result = evaluateBetaEvidence(evidence, options);
+  assert.equal(result.decision, 'BLOCK');
+  assert.ok(result.blocking.some(x => x.id === 'edition'));
+  assert.ok(result.blocking.some(x => x.id === 'pqc:e6'));
+  evidence.edition = 'pqc';
+  assert.equal(evaluateBetaEvidence(evidence, options).decision, 'BLOCK');
+  const template = createEvidenceTemplate(sha, evidence.scope, 'pqc');
+  const stage = evidence.gates.find(row => row.id === 'mailbox');
+  for (const row of template.gates.filter(x => x.id.startsWith('pqc:'))) evidence.gates.push({ ...stage, id: row.id });
+  assert.equal(evaluateBetaEvidence(evidence, options).decision, 'GO_PUBLIC_BETA');
+  evidence.gates.find(row => row.id === 'pqc:e1').reviewer = '@FIXTURE-OWNER';
+  assert.ok(evaluateBetaEvidence(evidence, options).blocking.some(x => x.id === 'pqc:e1'));
+  evidence.gates = evidence.gates.filter(x => x.id !== 'pqc:device-recovery');
+  assert.ok(evaluateBetaEvidence(evidence, options).blocking.some(x => x.id === 'pqc:device-recovery'));
+  assert.equal(evaluateBetaEvidence(manifest(), { sha, scope: evidence.scope }).decision, 'BLOCK');
+});
+
+test('the declared candidate runtime must match the Free cloud evidence', () => {
+  const evidence = manifest();
+  evidence.hostingPlan = 'workers-free'; evidence.executionRuntime = 'durable';
+  const result = evaluateBetaEvidence(evidence, { sha, scope: evidence.scope, edition: 'free' });
+  assert.ok(result.blocking.some(x => x.id === 'free-plan-runtime'));
+});
+
 test('claiming Workers Free requires independent resource evidence in addition to the existing product gates', () => {
   const evidence = manifest();
   evidence.hostingPlan = 'workers-free';
-  const result = evaluateBetaEvidence(evidence, { sha, scope: evidence.scope });
+  const result = evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: evidence.scope });
   assert.equal(result.decision, 'BLOCK');
   assert.ok(result.blocking.some(x => x.id === 'free-plan'));
   delete evidence.hostingPlan;
-  assert.ok(evaluateBetaEvidence(evidence, { sha, scope: evidence.scope }).blocking.some(x => x.id === 'hosting-plan'));
+  assert.ok(evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: evidence.scope }).blocking.some(x => x.id === 'hosting-plan'));
 });
 
 test('Free resource reports cannot be reused across candidates, dirty worktrees or release archives', () => {
   const evidence = manifest(); evidence.hostingPlan = 'workers-free';
-  const shared = { observedAt: new Date().toISOString(), sourceSha: sha, sourceDirty: false, artifactSha256,
+  const shared = { runtime: 'stateless', observedAt: new Date().toISOString(), sourceSha: sha, sourceDirty: false, artifactSha256,
     freePlan: { confirmed: true, code: 100328, subscriptionChanged: false },
     cleanup: { workerDeleted: true, tailClosed: true, privateHandleLocked: true, backupBufferCleared: true, databaseDeleted: true, kvDeleted: true },
     samples: Array.from({ length: 30 }, (_, i) => ({ correct: true, httpStatus: 200,
-      variant: ['valid', 'altered-challenge', 'wrong-fingerprint'][i % 3], tail: { outcome: 'ok', cpuTime: 1 } })) };
+      variant: ['valid', 'altered-challenge', 'wrong-fingerprint'][i % 3], tail: { outcome: 'ok', cpuTime: 1, executionModel: 'stateless' } })) };
   evidence.freePlanReports = {
     password: structuredClone({ ...shared, schema: 'epomail.free-cloud-diagnostics.v1', iterations: 210000 }),
     pqc: structuredClone({ ...shared, schema: 'epomail.pqc.free-cloud.v1' }),
@@ -86,10 +113,18 @@ test('Free resource reports cannot be reused across candidates, dirty worktrees 
       'CLOUD-COLD-INIT', 'CLOUD-IDEMPOTENT-INIT', 'SIX-ROLES-ONE-OWNER-210000-CONTRACT',
       'TEN-REAL-PASSWORD-LOGINS-AND-MAILBOX-READS', 'INTERNAL-DELIVERY-REPLAY-NO-DUPLICATE'].map(id => ({ id, status: 'PASS' })) })
   };
-  assert.equal(evaluateBetaEvidence(evidence, { sha, scope: evidence.scope }).decision, 'GO_PUBLIC_BETA');
+  evidence.freePlanReports.mailbox.bundle = { sha256: 'd'.repeat(64), wasmSha256: 'e'.repeat(64) };
+  evidence.freePlanReports.mailbox.artifactBinding = {
+    verified: true, entry: 'index.js', bundleSha256: 'd'.repeat(64), wasmSha256: 'e'.repeat(64)
+  };
+  assert.equal(evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: evidence.scope }).decision, 'GO_PUBLIC_BETA');
   for (const update of [{ sourceDirty: true }, { sourceSha: 'f'.repeat(40) }, { artifactSha256: 'e'.repeat(64) }]) {
     const changed = structuredClone(evidence); Object.assign(changed.freePlanReports.pqc, update);
-    assert.ok(evaluateBetaEvidence(changed, { sha, scope: changed.scope }).blocking.some(x => x.id === 'free-plan-source'));
+    assert.ok(evaluateBetaEvidence(changed, { sha, edition: 'free', scope: changed.scope }).blocking.some(x => x.id === 'free-plan-source'));
+  }
+  for (const update of [{ artifactBinding: null }, { bundle: { sha256: 'f'.repeat(64), wasmSha256: 'e'.repeat(64) } }]) {
+    const changed = structuredClone(evidence); Object.assign(changed.freePlanReports.mailbox, update);
+    assert.ok(evaluateBetaEvidence(changed, { sha, edition: 'free', scope: changed.scope }).blocking.some(x => x.id === 'free-plan-artifact'));
   }
 });
 
@@ -106,13 +141,13 @@ test('old public evidence, unreviewed credentials and outstanding sessions block
   ]) {
     const evidence = manifest();
     change(evidence, evidence.gates.find(g => g.id === 'credential-retirement'));
-    const result = evaluateBetaEvidence(evidence, { sha, scope: 'mail-public-beta' });
+    const result = evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: 'mail-public-beta' });
     assert.equal(result.decision, 'BLOCK');
     assert.deepEqual([...new Set(result.blocking.map(issue => issue.id))], ['credential-retirement']);
   }
-  const template = createEvidenceTemplate(sha, 'mail-public-beta');
+  const template = createEvidenceTemplate(sha, 'mail-public-beta', 'free');
   assert.equal(template.gates.find(g => g.id === 'credential-retirement').status, 'NOT_RUN');
-  assert.equal(createEvidenceTemplate(sha, 'internal-pilot').gates.some(g => g.id === 'credential-retirement'), false);
+  assert.equal(createEvidenceTemplate(sha, 'internal-pilot', 'free').gates.some(g => g.id === 'credential-retirement'), false);
 });
 
 test('rejects stale deployment, duplicate evidence, skipped gates and different artifact digests', () => {
@@ -122,24 +157,24 @@ test('rejects stale deployment, duplicate evidence, skipped gates and different 
   evidence.gates.find(row => row.id === 'recovery').status = 'SKIPPED';
   evidence.gates.find(row => row.id === 'performance').artifactSha256 = 'c'.repeat(64);
   evidence.gates.push(evidence.gates[0]);
-  const result = evaluateBetaEvidence(evidence, { sha, scope: evidence.scope });
+  const result = evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: evidence.scope });
   assert.equal(result.decision, 'BLOCK');
   assert.deepEqual(result.blocking.map(row => row.id), ['manifest', 'mailbox', 'migration', 'recovery', 'performance']);
 });
 
 test('pilot evidence cannot be reused for public beta and requires runtime isolation', () => {
   const evidence = manifest('internal-pilot');
-  assert.equal(evaluateBetaEvidence(evidence, { sha, scope: 'internal-pilot' }).decision, 'GO_INTERNAL_PILOT');
-  assert.equal(evaluateBetaEvidence(evidence, { sha, scope: 'mail-public-beta' }).decision, 'BLOCK');
+  assert.equal(evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: 'internal-pilot' }).decision, 'GO_INTERNAL_PILOT');
+  assert.equal(evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: 'mail-public-beta' }).decision, 'BLOCK');
   evidence.gates.pop();
-  assert.equal(evaluateBetaEvidence(evidence, { sha, scope: 'internal-pilot' }).decision, 'BLOCK');
+  assert.equal(evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: 'internal-pilot' }).decision, 'BLOCK');
 });
 
 test('a future or invalid observation cannot attest a completed gate', () => {
   const evidence = manifest();
   evidence.gates.find(row => row.id === 'ci').observedAt = '2999-01-01T00:00:00Z';
   evidence.gates.find(row => row.id === 'privacy').observedAt = 'invalid';
-  const result = evaluateBetaEvidence(evidence, { sha, scope: evidence.scope });
+  const result = evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: evidence.scope });
   assert.equal(result.decision, 'BLOCK');
   assert.deepEqual(result.blocking.map(row => row.id), ['ci', 'privacy']);
 });
@@ -165,10 +200,10 @@ test('read-only live confirmation detects drift in the serving Worker and enable
 });
 
 test('a new template has all default gates and cannot be approved without real evidence', () => {
-  const evidence = createEvidenceTemplate(sha, 'mail-public-beta');
+  const evidence = createEvidenceTemplate(sha, 'mail-public-beta', 'free');
   assert.ok(evidence.gates.every(row => row.status === 'NOT_RUN'));
   assert.equal(evidence.gates.length, candidateIds.length + stagingIds.length + fullOnly.length);
-  assert.equal(evaluateBetaEvidence(evidence, { sha, scope: evidence.scope }).decision, 'BLOCK');
+  assert.equal(evaluateBetaEvidence(evidence, { sha, edition: 'free', scope: evidence.scope }).decision, 'BLOCK');
 });
 
 test('Access service tokens are scoped to the independently configured staging origin', async () => {

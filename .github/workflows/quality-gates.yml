@@ -295,6 +295,9 @@ jobs:
       - name: Opt-in Free SQLite runtime build and local full-stack regression
         env:
           EPOMAIL_FREE_RUNTIME: 'true'
+          # This build rewrites the shared dist used by the packer below.
+          # Preserve both Vite manifests required for artifact inventory.
+          EPOMAIL_FREEZE_MANIFEST: '1'
         run: |
           pnpm --dir mail-worker exec wrangler deploy --dry-run --config wrangler-free.toml --outdir "$RUNNER_TEMP/free-runtime-build"
           node tests/fullstack-smoke.mjs

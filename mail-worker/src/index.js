@@ -51,7 +51,7 @@ const DEFAULT_SECURITY_HEADERS = {
 	].join('; ')
 };
 
-function withSecurityHeaders(response, request) {
+export function withSecurityHeaders(response, request) {
 	const headers = new Headers(response?.headers);
 	for (const [name, value] of Object.entries(DEFAULT_SECURITY_HEADERS)) {
 		if (!headers.has(name)) headers.set(name, value);

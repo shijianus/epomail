@@ -4,9 +4,9 @@ import { evaluateFreePlanEvidence } from '../scripts/free-plan-gate.mjs';
 
 function reports() {
   const variants = ['valid', 'altered-challenge', 'wrong-fingerprint'];
-  const base = { observedAt: new Date().toISOString(), freePlan: { confirmed: true, code: 100328, subscriptionChanged: false },
+  const base = { runtime: 'stateless', observedAt: new Date().toISOString(), freePlan: { confirmed: true, code: 100328, subscriptionChanged: false },
     cleanup: { workerDeleted: true, tailClosed: true, databaseDeleted: true, kvDeleted: true, privateHandleLocked: true, backupBufferCleared: true },
-    samples: Array.from({ length: 30 }, (_, i) => ({ correct: true, httpStatus: 200, variant: variants[i % 3], tail: { outcome: 'ok', cpuTime: 2 } })) };
+    samples: Array.from({ length: 30 }, (_, i) => ({ correct: true, httpStatus: 200, variant: variants[i % 3], tail: { outcome: 'ok', cpuTime: 2, executionModel: 'stateless' } })) };
   return {
     password: structuredClone({ ...base, schema: 'epomail.free-cloud-diagnostics.v1', iterations: 210000 }),
     pqc: structuredClone({ ...base, schema: 'epomail.pqc.free-cloud.v1' }),
@@ -44,5 +44,23 @@ test('SQLite resource approval requires the real object class and its completed 
   }
   assert.equal(evaluateFreePlanEvidence(input).decision, 'PASS_FREE_RESOURCE_CHECKS');
   input.password.cleanup.durableClassDeleted = false;
+  assert.equal(evaluateFreePlanEvidence(input).decision, 'BLOCK');
+});
+
+test('deleting or disguising the runtime cannot erase the object CPU acceptance boundary', () => {
+  for (const runtime of [undefined, null, '', 'unknown', 'stateless']) {
+    const input = reports();
+    input.password.runtime = runtime;
+    input.password.samples[0].durableTail = { outcome: 'ok', cpuTime: 30001, executionModel: 'durableObject' };
+    assert.equal(evaluateFreePlanEvidence(input).decision, 'BLOCK');
+  }
+  const input = reports();
+  delete input.password.runtime;
+  assert.equal(evaluateFreePlanEvidence(input).decision, 'BLOCK');
+  input.password.runtime = 'stateless';
+  input.password.samples[0].tail.executionModel = 'durableObject';
+  assert.equal(evaluateFreePlanEvidence(input).decision, 'BLOCK');
+  input.password.samples[0].tail.executionModel = 'stateless';
+  input.password.samples[0].tail.cpuTime = -1;
   assert.equal(evaluateFreePlanEvidence(input).decision, 'BLOCK');
 });
