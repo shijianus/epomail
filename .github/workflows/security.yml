@@ -2,9 +2,9 @@ name: Security Audit
 
 on:
   push:
-    branches: [master, 'release/**', 'fix/**']
+    branches: [master, 'release/**', 'fix/**', 'pqc/**']
   pull_request:
-    branches: [master, 'release/**', 'fix/**']
+    branches: [master, 'release/**', 'fix/**', 'pqc/**']
   workflow_dispatch:
 
 permissions:
