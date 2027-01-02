@@ -35,7 +35,7 @@ function withFixture(check) {
     assert.equal(existsSync(tmp), false);
   }
 }
-function build(repo, raw, absoluteSource = false) {
+function build(repo, raw, absoluteSource = false, entry = 'index.js') {
   const dist = path.join(repo, 'mail-worker/dist');
   for (const prefix of ['', 'login/']) {
     write(path.join(dist, prefix, 'index.html'), '<html></html>');
@@ -45,13 +45,13 @@ function build(repo, raw, absoluteSource = false) {
   for (const name of ['sw.js', 'registerSW.js', 'manifest.webmanifest']) write(path.join(dist, name), '');
   write(path.join(dist, '_headers'), '/assets/*\n');
   write(path.join(dist, 'login/logo.svg'), '<svg/>');
-  write(path.join(raw, 'index.js'), 'export default {};');
+  write(path.join(raw, entry), 'export default {};');
   write(path.join(raw, 'README.md'), raw);
-  write(path.join(raw, 'index.js.map'), JSON.stringify({ version: 3, sourceRoot: raw,
-    sources: [absoluteSource ? path.join(repo, 'mail-worker/src/index.js') : path.relative(raw, path.join(repo, 'mail-worker/src/index.js'))], sourcesContent: ['export default {};'] }));
+  write(path.join(raw, entry + '.map'), JSON.stringify({ version: 3, sourceRoot: raw,
+    sources: [absoluteSource ? path.join(repo, 'mail-worker/src', entry) : path.relative(raw, path.join(repo, 'mail-worker/src', entry))], sourcesContent: ['export default {};'] }));
 }
-function pack(repo, worker, dest, sha) {
-  return spawnSync(process.execPath, [script, worker, dest, sha], { cwd: repo, encoding: 'utf8' });
+function pack(repo, worker, dest, sha, ...flags) {
+  return spawnSync(process.execPath, [script, worker, dest, sha, ...flags], { cwd: repo, encoding: 'utf8' });
 }
 
 function assertRejected(result, reason) {
@@ -105,6 +105,38 @@ test('candidate preserves only the accelerator bytes pinned by its tracked sourc
   write(path.join(raw, name), wasm);
   write(path.join(raw, 'b'.repeat(40) + '-pbkdf2-sha256.wasm'), wasm);
   assertRejected(pack(repo, raw, path.join(tmp, 'duplicate-wasm'), sha), /duplicate Worker accelerator/);
+}));
+
+test('Free candidate freezes its actual entry and SQLite configuration reproducibly and rejects a runtime mismatch', () => withFixture(({ tmp, repo }) => {
+  const freeConfig = 'main = "src/free-runtime.js"\n[build]\ncommand = "build source"\n'
+    + '[durable_objects]\nbindings = [{ name = "FREE_MAIL_RUNTIME", class_name = "FreeMailRuntime" }]\n'
+    + '[[migrations]]\ntag = "free-runtime-v1"\nnew_sqlite_classes = ["FreeMailRuntime"]\n';
+  write(path.join(repo, 'mail-worker/wrangler-free.toml'), freeConfig);
+  write(path.join(repo, 'mail-worker/src/free-runtime.js'), 'export default {};');
+  git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'Free fixture');
+  const sha = git(repo, 'rev-parse', 'HEAD');
+  const second = path.join(tmp, 'independent checkout');
+  git(repo, 'clone', '-q', repo, second);
+  const digests = [repo, second].map((checkout, i) => {
+    const raw = path.join(tmp, 'free-raw-' + i), dest = path.join(tmp, 'free-release-' + i);
+    build(checkout, raw, Boolean(i), 'free-runtime.js');
+    assertRejected(pack(checkout, raw, dest, sha), /Unexpected Wrangler outputs/);
+    const run = pack(checkout, raw, dest, sha, '--runtime', 'durable');
+    assert.equal(run.status, 0, run.stderr);
+    const archive = path.join(dest, 'epomail-candidate.tar.gz');
+    const member = name => execFileSync('tar', ['-xOzf', path.basename(archive), './' + name], { cwd: dest, encoding: 'utf8' });
+    assert.match(member('wrangler.toml'), /^main = "bundle\/free-runtime.js"\nno_bundle = true/);
+    assert.match(member('wrangler.toml'), /new_sqlite_classes = \["FreeMailRuntime"\]/);
+    assert.doesNotMatch(member('wrangler.toml'), /\[build\]|command =/);
+    assert.equal(member('bundle/free-runtime.js'), 'export default {};');
+    assert.deepEqual(JSON.parse(member('bundle/free-runtime.js.map')).sources, ['mail-worker/src/free-runtime.js']);
+    return createHash('sha256').update(readFileSync(archive)).digest('hex');
+  });
+  assert.equal(digests[0], digests[1]);
+  const raw = path.join(tmp, 'free-raw-0');
+  write(path.join(raw, 'index.js'), 'export default {};');
+  assertRejected(pack(repo, raw, path.join(tmp, 'mixed'), sha, '--runtime', 'durable'), /Unexpected Wrangler outputs/);
+  assertRejected(pack(repo, raw, path.join(tmp, 'unknown'), sha, '--runtime', 'other'), /Unexpected candidate runtime/);
 }));
 
 test('candidate rejects extra assets, unexpected Worker outputs, symlinks and an incorrect SHA before publishing', () => withFixture(({ tmp, repo, sha }) => {

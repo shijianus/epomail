@@ -319,6 +319,45 @@ jobs:
           )
           cmp "$RUNNER_TEMP/frozen-release/epomail-candidate.tar.gz" "$RUNNER_TEMP/rebuilt-release/epomail-candidate.tar.gz"
 
+      - name: Freeze and independently reproduce the Free SQLite candidate
+        shell: bash
+        env:
+          EPOMAIL_FREEZE_MANIFEST: '1'
+        run: |
+          node scripts/package-candidate.mjs "$RUNNER_TEMP/free-runtime-build" "$RUNNER_TEMP/free-frozen-release" "$GITHUB_SHA" --runtime durable
+          (
+            cd "$RUNNER_TEMP/epomail-independent-rebuild"
+            pnpm --dir mail-worker exec wrangler deploy --dry-run --config wrangler-free.toml --outdir "$RUNNER_TEMP/free-runtime-rebuild"
+            node scripts/package-candidate.mjs "$RUNNER_TEMP/free-runtime-rebuild" "$RUNNER_TEMP/free-rebuilt-release" "$GITHUB_SHA" --runtime durable
+          )
+          cmp "$RUNNER_TEMP/free-frozen-release/epomail-candidate.tar.gz" "$RUNNER_TEMP/free-rebuilt-release/epomail-candidate.tar.gz"
+          cd "$RUNNER_TEMP/free-frozen-release"
+          sha256sum -c epomail-candidate.tar.gz.sha256
+          extracted="$RUNNER_TEMP/free-extracted-candidate"
+          mkdir "$extracted"
+          tar -xzf epomail-candidate.tar.gz -C "$extracted"
+          test "$(cat "$extracted/SOURCE_SHA")" = "$GITHUB_SHA"
+          "$GITHUB_WORKSPACE/mail-worker/node_modules/.bin/wrangler" deploy --dry-run --no-bundle --config "$extracted/wrangler.toml" --outdir "$RUNNER_TEMP/free-candidate-deploy"
+          cmp "$extracted/bundle/free-runtime.js" "$RUNNER_TEMP/free-candidate-deploy/free-runtime.js"
+
+      - name: Free SQLite full-stack and browser regression on the extracted archive
+        env:
+          EPOMAIL_CANDIDATE_DIR: ${{ runner.temp }}/free-extracted-candidate
+        run: |
+          node tests/fullstack-smoke.mjs
+          node tests/privacy-fullstack.mjs
+          node tests/fullstack-browser-e2e.mjs
+
+      - name: Upload independently reproduced Free candidate
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: epomail-free-candidate-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/free-frozen-release/epomail-candidate.tar.gz
+            ${{ runner.temp }}/free-frozen-release/epomail-candidate.tar.gz.sha256
+          retention-days: 14
+          if-no-files-found: error
+
       - name: D01 upgrade and D02 reader rollback (three local Workers, single and dual D1)
         shell: bash
         run: |
@@ -379,10 +418,22 @@ jobs:
           if-no-files-found: error
 
   backend-load:
-    name: Backend load and recovery (isolated local Worker)
+    name: Backend load and recovery (${{ matrix.runtime }}, isolated local Worker)
     needs: worker
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: stateless
+            package: epomail-candidate
+            entry: index.js
+            evidence: backend-stress
+          - runtime: durable
+            package: epomail-free-candidate
+            entry: free-runtime.js
+            evidence: free-backend-stress
     env:
       EXTENDED_BETA: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/fix/public-beta') }}
     steps:
@@ -407,7 +458,7 @@ jobs:
       - name: Download candidate package
         uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
         with:
-          name: epomail-candidate-${{ github.sha }}
+          name: ${{ matrix.package }}-${{ github.sha }}
           path: ${{ runner.temp }}/candidate-package
 
       - name: Verify candidate assets
@@ -418,7 +469,7 @@ jobs:
           (cd "$package" && sha256sum -c epomail-candidate.tar.gz.sha256)
           tar -xzf "$package/epomail-candidate.tar.gz" -C "$package"
           test "$(cat "$package/SOURCE_SHA")" = "$(git rev-parse HEAD)"
-          test -s "$package/bundle/index.js"
+          test -s "$package/bundle/${{ matrix.entry }}"
           test -s "$package/dist/login/index.html"
           echo "EPOMAIL_CANDIDATE_DIR=$package" >> "$GITHUB_ENV"
 
@@ -442,7 +493,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
-          name: backend-stress-${{ github.sha }}
+          name: ${{ matrix.evidence }}-${{ github.sha }}
           path: |
             tests/artifacts/backend-stress.json
             tests/artifacts/capacity-*.json

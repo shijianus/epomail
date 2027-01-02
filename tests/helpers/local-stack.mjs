@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { parseLocalStackReadyUrl } from './local-stack-runtime.mjs';
+import { readCandidateRuntime } from '../../scripts/lib/candidate-runtime.mjs';
 
 const helperDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(helperDir, '../..');
@@ -332,14 +333,23 @@ async function waitForLogin(base, signal, timeoutMs) {
 // in finally; signals still request shutdown when no callback wrapper is used.
 export async function startLocalStack({
 	workerDir = path.join(root, 'mail-worker'),
-	freeRuntime = process.env.EPOMAIL_FREE_RUNTIME === 'true',
+	freeRuntime,
 	assetsDir = process.env.EPOMAIL_CANDIDATE_DIR ? path.resolve(process.env.EPOMAIL_CANDIDATE_DIR, 'dist') : path.join(workerDir, 'dist'),
-	workerEntry = process.env.EPOMAIL_CANDIDATE_DIR ? path.resolve(process.env.EPOMAIL_CANDIDATE_DIR, 'bundle/index.js') : path.join(workerDir, freeRuntime ? 'src/free-runtime.js' : 'src/index.js'),
+	workerEntry,
 	profileRequests = false,
 	enablePatIssuance = false,
 	enableTransportInfo = false,
 	startupTimeoutMs = 180000
 } = {}) {
+	const candidate = process.env.EPOMAIL_CANDIDATE_DIR ? readCandidateRuntime(process.env.EPOMAIL_CANDIDATE_DIR) : null;
+	const requestedFree = freeRuntime ?? (process.env.EPOMAIL_FREE_RUNTIME === undefined ? undefined : process.env.EPOMAIL_FREE_RUNTIME === 'true');
+	if (candidate && requestedFree !== undefined && requestedFree !== (candidate.runtime === 'durable')) {
+		throw new Error('Requested runtime differs from the candidate archive');
+	}
+	freeRuntime = candidate ? candidate.runtime === 'durable' : requestedFree ?? false;
+	const candidateEntry = candidate && path.resolve(process.env.EPOMAIL_CANDIDATE_DIR, candidate.entry);
+	if (candidateEntry && workerEntry && path.resolve(workerEntry) !== candidateEntry) throw new Error('Worker override differs from the candidate archive');
+	workerEntry ??= candidateEntry || path.join(workerDir, freeRuntime ? 'src/free-runtime.js' : 'src/index.js');
 	let directory, child, state, stopPromise;
 	let starting = true;
 	let log = '';

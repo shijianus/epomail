@@ -3,11 +3,17 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { candidateConfig } from './candidate-config.mjs';
+import { readCandidateRuntime } from './lib/candidate-runtime.mjs';
 
-const [worker, output, expectedSha] = process.argv.slice(2);
+const { values, positionals: [worker, output, expectedSha] } = parseArgs({ allowPositionals: true,
+  options: { runtime: { type: 'string', default: 'stateless' } } });
+if (!['stateless', 'durable'].includes(values.runtime)) throw new Error('Unexpected candidate runtime');
+const entry = values.runtime === 'durable' ? 'free-runtime.js' : 'index.js';
+const configSource = values.runtime === 'durable' ? 'wrangler-free.toml' : 'wrangler.toml';
 if (!worker || !output || !/^[0-9a-f]{40}$/.test(expectedSha ?? '')) {
-  throw new Error('Usage from repository root: node scripts/package-candidate.mjs <wrangler-outdir> <new-output-directory> <commit-sha>');
+  throw new Error('Usage from repository root: node scripts/package-candidate.mjs <wrangler-outdir> <new-output-directory> <commit-sha> [--runtime stateless|durable]');
 }
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 const root = realpathSync.native(git('rev-parse', '--show-toplevel').trim());
@@ -110,7 +116,7 @@ verifyCheckout();
 if (existsSync(dest)) throw new Error('Choose a new candidate output directory');
 const rawFiles = regularTree(worker);
 const isBundledWasm = file => /^[0-9a-f]{40}-pbkdf2-sha256\.wasm$/.test(file);
-if (!rawFiles.includes('index.js') || !rawFiles.includes('index.js.map') || rawFiles.some(file => !['index.js', 'index.js.map', 'README.md'].includes(file) && !isBundledWasm(file))) {
+if (!rawFiles.includes(entry) || !rawFiles.includes(entry + '.map') || rawFiles.some(file => ![entry, entry + '.map', 'README.md'].includes(file) && !isBundledWasm(file))) {
   throw new Error('Unexpected Wrangler outputs');
 }
 const wasmModules = rawFiles.filter(isBundledWasm);
@@ -133,10 +139,11 @@ try {
   const publish = path.join(tmp, 'result');
   mkdirSync(path.join(stage, 'bundle'), { recursive: true });
   mkdirSync(publish);
-  copyFileSync(path.join(worker, 'index.js'), path.join(stage, 'bundle/index.js'));
+  copyFileSync(path.join(worker, entry), path.join(stage, 'bundle', entry));
   for (const file of wasmModules) copyFileSync(path.join(worker, file), path.join(stage, 'bundle', file));
-  writeFileSync(path.join(stage, 'bundle/index.js.map'), canonicalMap(path.join(worker, 'index.js.map')));
-  writeFileSync(path.join(stage, 'wrangler.toml'), candidateConfig(readFileSync(path.join(root, 'mail-worker/wrangler.toml'), 'utf8')));
+  writeFileSync(path.join(stage, 'bundle', entry + '.map'), canonicalMap(path.join(worker, entry + '.map')));
+  writeFileSync(path.join(stage, 'wrangler.toml'), candidateConfig(readFileSync(path.join(root, 'mail-worker', configSource), 'utf8'), { entry }));
+  if (readCandidateRuntime(stage).runtime !== values.runtime) throw new Error('Candidate runtime differs from the selected build');
   writeFileSync(path.join(stage, 'SOURCE_SHA'), expectedSha + '\n');
   for (const name of expected) {
     const to = path.join(stage, 'dist', name);

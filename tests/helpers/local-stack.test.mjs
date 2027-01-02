@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { candidateConfig } from '../../scripts/candidate-config.mjs';
 import {
-	localEnvironment, writeLocalConfig, verifyProductionAssets,
+	localEnvironment, writeLocalConfig, verifyProductionAssets, startLocalStack,
 	observeProcess, stopProcessTree, removeTemporaryDirectory,
 	hasLiveProcessGroupMembers, cleanupLocalStackDirectory
 } from './local-stack.mjs';
@@ -66,6 +66,21 @@ test('the opt-in Free local stack exports its actual SQLite object with a fresh 
     assert.deepEqual(config.migrations, [{ tag: 'free-runtime-v1', new_sqlite_classes: ['FreeMailRuntime'] }]);
     assert.match(await fs.readFile(entryPath, 'utf8'), /export \{ FreeMailRuntime \}/);
     assert.equal(config.d1_databases[0].remote, false);
+  });
+});
+
+test('archive runtime is authoritative and conflicting flags fail before creating a stack', async () => {
+  await withDirectory(async directory => {
+    const prior = process.env.EPOMAIL_CANDIDATE_DIR;
+    try {
+      await fs.writeFile(path.join(directory, 'wrangler.toml'), 'main="bundle/index.js"\nno_bundle=true\n');
+      process.env.EPOMAIL_CANDIDATE_DIR = directory;
+      await assert.rejects(startLocalStack({ freeRuntime: true }), /runtime differs from the candidate/);
+      await assert.rejects(startLocalStack({ freeRuntime: false, workerEntry: path.join(directory, 'unreviewed.js') }), /override differs/);
+    } finally {
+      if (prior === undefined) delete process.env.EPOMAIL_CANDIDATE_DIR;
+      else process.env.EPOMAIL_CANDIDATE_DIR = prior;
+    }
   });
 });
 

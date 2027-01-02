@@ -35,6 +35,15 @@ test('cloud mailbox binding reads real archive members and matches the executed 
   assert.match(result.bundleSha256, /^[a-f0-9]{64}$/);
 }));
 
+test('Free archive binding checks the actual Free entry instead of the ordinary Worker', () => fixture(({ contents, archive, pack }) => {
+  writeFileSync(path.join(contents, 'wrangler.toml'), 'main = "bundle/free-runtime.js"\nno_bundle = true\n');
+  writeFileSync(path.join(contents, 'bundle/free-runtime.js'), script);
+  rmSync(path.join(contents, 'bundle/index.js'));
+  pack();
+  assert.equal(verifyCloudMailboxArtifact(archive, { ...options, entry: 'free-runtime.js' }).entry, 'free-runtime.js');
+  assert.throws(() => verifyCloudMailboxArtifact(archive, options), /entry differs/);
+}));
+
 test('an unrelated source, Worker, module or entry cannot borrow an archive checksum', () => {
   for (const [name, value] of [
     ['SOURCE_SHA', 'c'.repeat(40)], ['bundle/index.js', 'export default {unrelated:true};'],

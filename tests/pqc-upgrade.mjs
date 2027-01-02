@@ -5,7 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { buildSignedObjectUrl } from '../mail-worker/src/utils/object-token.js';
 import { protectedAttachment } from '../mail-worker/test/helpers/protected-attachment.js';
 
@@ -23,13 +23,18 @@ const bundlePaths = new Map([[before, await realpath(previous)], [after, await r
 const secret = () => randomBytes(32).toString('base64url');
 
 async function withWorker(script, state, dual, bindings, run) {
+	let runtimeErrors = '';
 	const mf = new Miniflare({
-		script, scriptPath: bundlePaths.get(script), modules: true, compatibilityDate: '2025-06-04',
+		script, scriptPath: bundlePaths.get(script), modulesRoot: dirname(bundlePaths.get(script)),
+		modules: true, compatibilityDate: '2025-06-04',
 		modulesRules: [{ type: 'CompiledWasm', include: ['**/*.wasm'] }],
 		compatibilityFlags: script === after ? ['nodejs_compat'] : ['nodejs_als'],
 		host: '127.0.0.1', cf: false, log: new NoOpLog(), bindings,
 		// The pre-A1 bundle logs the generated owner address on first boot.
-		handleRuntimeStdio(stdout, stderr) { stdout.resume(); stderr.resume(); },
+		handleRuntimeStdio(stdout, stderr) {
+			stdout.resume();
+			stderr.on('data', chunk => { runtimeErrors = (runtimeErrors + chunk.toString()).slice(-8192); });
+		},
 		outboundService: () => { throw new Error('External network disabled'); },
 		d1Databases: dual ? ['USER_DB', 'MAIL_DB'] : ['db'], d1Persist: join(state, 'd1'),
 		kvNamespaces: ['kv'], kvPersist: join(state, 'kv')
@@ -54,6 +59,14 @@ async function withWorker(script, state, dual, bindings, run) {
 			return Buffer.from(bytes);
 		};
 		return await run({ mail, users, kv, init, download });
+	} catch (error) {
+		if (error.code !== 'ERR_RUNTIME_FAILURE') throw error;
+		let diagnostic = runtimeErrors;
+		for (const [key, value] of Object.entries(bindings)) {
+			if (/secret|password|token|key|admin/i.test(key) && typeof value === 'string' && value) diagnostic = diagnostic.replaceAll(value, '[REDACTED]');
+		}
+		diagnostic = diagnostic.replace(/[\w.+-]+@[\w.-]+/g, '[REDACTED_EMAIL]');
+		throw new Error(`Upgrade runtime failed (${script === before ? 'pre-A1' : script === after ? 'current' : 'A1-reader'}): ${diagnostic || 'no runtime diagnostic received'}`, { cause: error });
 	} finally {
 		await mf.dispose();
 	}

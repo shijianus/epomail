@@ -426,8 +426,10 @@ async function main() {
       testedWorker = { mode: 'extracted-archive', sourceSha: null };
       const sourceSha = (await fs.readFile(path.join(archive, 'SOURCE_SHA'), 'utf8')).trim();
       assert.match(sourceSha, /^[a-f0-9]{40}$/);
-      const bundle = await fs.readFile(path.join(archive, 'bundle/index.js'));
-      testedWorker = { mode: 'extracted-archive', sourceSha, bundleSha256: crypto.createHash('sha256').update(bundle).digest('hex') };
+      const { readCandidateRuntime } = await import('../scripts/lib/candidate-runtime.mjs');
+      const candidate = readCandidateRuntime(archive);
+      const bundle = await fs.readFile(path.join(archive, candidate.entry));
+      testedWorker = { mode: 'extracted-archive', sourceSha, ...candidate, bundleSha256: crypto.createHash('sha256').update(bundle).digest('hex') };
     }
     await withLocalStack(async stack => {
       observedStack = stack;

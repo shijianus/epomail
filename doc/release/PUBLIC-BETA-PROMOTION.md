@@ -21,6 +21,24 @@ node scripts/package-candidate.mjs "$raw" "$release/frozen" "$sha"
 (cd "$release/frozen" && sha256sum -c epomail-candidate.tar.gz.sha256)
 ```
 
+Free SQLite 候选使用独立入口与配置，不复用普通版归档。Quality Gates 为其执行两次独立构建、完整归档逐字节比较、解包部署 dry-run，以及解包后冷启动、隐私和浏览器回归。独立制品名为 `epomail-free-candidate-<SHA>`，其文件名仍是 `epomail-candidate.tar.gz`，下载时须分目录保存。
+
+```sh
+sha=$(git rev-parse HEAD)
+raw=$(mktemp -d)
+release=$(mktemp -d)
+(cd mail-worker && EPOMAIL_FREEZE_MANIFEST=1 pnpm exec wrangler deploy --dry-run --config wrangler-free.toml --outdir "$raw")
+node scripts/package-candidate.mjs "$raw" "$release/frozen" "$sha" --runtime durable
+(cd "$release/frozen" && sha256sum -c epomail-candidate.tar.gz.sha256)
+mkdir "$release/extracted"
+tar -xzf "$release/frozen/epomail-candidate.tar.gz" -C "$release/extracted"
+EPOMAIL_CANDIDATE_DIR="$release/extracted" node tests/fullstack-smoke.mjs
+```
+
+本地归档回归从归档 `wrangler.toml` 读取真实入口、SQLite 类绑定和迁移，关闭再次打包；显式运行时或入口覆盖与归档不符则直接拒绝。负载作业分别下载普通与 Free 制品进行本地长稳和恢复，扩展运行还执行各自的两次容量检查。该本地负载不能证明云端 128 MB、账户每日请求/GB-s、D1/KV 配额、真实 MX/外发或真机预算。
+
+Free 归档保留 `wrangler-free.toml` 的隔离占位资源和关闭外发设置。解包 dry-run 仅证明可部署性；实际云端候选还须分配独立资源、设置受保护访问、注入临时机密并完成同归档探针及产品证据。现有普通 promotion 不接受 `pqc/*`，此归档不会自动上线或取得公测资格。
+
 ## 配置
 
 在 GitHub 建立 `public-beta-promotion` Environment，设置必需审核人并禁止自行审批，限定部署源为受保护的 `master`、`main` 或指定的 `release/*` 分支。分支、版本标签和工作流修改应受仓库的保护规则约束。把工作流加入默认分支后，可在 Actions 中选择实际候选分支发起手工验收。

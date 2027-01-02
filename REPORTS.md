@@ -1,3 +1,11 @@
+### 公测独立复审与修复备份（2027-01-03）
+
+* **关联提交 (Git Commit)**：`d308bda1eaee06a03fa03795af0aa61ef7f42e62`（Short: `d308bda`）。
+* **专项文档索引 (Detailed Doc)**：[独立复审](doc/public-beta-independent-reaudit-2027-01-02.md)、[本地证据](doc/validation/beta-reaudit-local-2027-01-02.json)。
+* **体检/审计范围与方法 (Scope & Methodology)**：保留原复审结果、原始失败与 NO-GO；核对八份验证日志摘要一致，重新运行 24 项门禁和六语言/密钥检查。
+* **核心发现与缺陷矩阵 (Key Findings & Matrix)**：已修复项及剩余 P0/P1 边界均见专项报告；不存在完整 PQC 产品或真实邮件链路签收。
+* **治理修复与回归结果 (Fixes & Verification)**：修复已产生真实提交，Free 专用候选链与新提交远端 CI 继续推进；生产未切流。
+
 <a id="free-pqc-cloud-20270102"></a>
 
 ### Cloudflare Free 资源根因与 SQLite/PQC 运行方式专项（2027-01-02）

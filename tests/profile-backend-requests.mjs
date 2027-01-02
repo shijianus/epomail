@@ -10,6 +10,7 @@ import { bootstrap, operationMix } from './backend-stress.mjs';
 import { createLoopbackClient } from './helpers/load-runner.mjs';
 import { withLocalStack } from './helpers/local-stack.mjs';
 import { diagnosticFields } from './helpers/profile-local-worker.mjs';
+import { readCandidateRuntime } from '../scripts/lib/candidate-runtime.mjs';
 
 const { values } = parseArgs({ options: {
   'warm-cycles': { type: 'string', default: '3' },
@@ -23,6 +24,7 @@ function bound(s, min, max) {
 const warm = bound(values['warm-cycles'], 1, 100);
 const measured = bound(values.cycles, 1, 20);
 const artifact = process.env.EPOMAIL_CANDIDATE_DIR;
+const candidate = artifact && readCandidateRuntime(artifact);
 const report = {
   mode: 'isolated-sequential-diagnostics', d1Topology: 'single local db binding shared by identity and mail',
   warmCycles: warm, measuredCycles: measured,
@@ -36,8 +38,9 @@ const report = {
     clientEventLoop: 'Measures the Node load driver only, during the serial measured cycles.'
   },
   worker: artifact ? {
+    ...candidate,
     sourceSha: (await readFile(path.join(artifact, 'SOURCE_SHA'), 'utf8')).trim(),
-    bundleSha256: createHash('sha256').update(await readFile(path.join(artifact, 'bundle/index.js'))).digest('hex')
+    bundleSha256: createHash('sha256').update(await readFile(path.join(artifact, candidate.entry))).digest('hex')
   } : { mode: 'source-checkout' },
   rows: []
 };

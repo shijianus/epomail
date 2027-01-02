@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 
 // Keep deployment bindings and environment overrides intact, but point every
 // deployment at the uploaded Worker bytes and remove source-only build hooks.
-export function candidateConfig(source) {
+export function candidateConfig(source, { entry = 'index.js' } = {}) {
+	if (!['index.js', 'free-runtime.js'].includes(entry)) throw new Error('Unexpected candidate entry');
 	let section = '';
 	let mainCount = 0;
 	const output = [];
@@ -16,7 +17,7 @@ export function candidateConfig(source) {
 		if (deployment && /^\s*no_bundle\s*=/.test(line)) continue;
 		if (deployment && /^\s*main\s*=/.test(line)) {
 			if (!section) mainCount++;
-			output.push('main = "bundle/index.js"', 'no_bundle = true');
+			output.push(`main = "bundle/${entry}"`, 'no_bundle = true');
 		} else {
 			output.push(line);
 		}
