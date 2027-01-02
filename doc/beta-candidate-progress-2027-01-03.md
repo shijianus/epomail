@@ -2,6 +2,8 @@
 
 修复备份：`d308bda1eaee06a03fa03795af0aa61ef7f42e62`（`d308bda`）。候选链实现：`635531c6c8e0b740da4fe1d017719036ce6c7332`（`635531c`）。两个提交已推送独立 `pqc/develop`；备份分支为 `backup/beta-reaudit-20270102`。生产未部署、未切流，完整公测继续 **NO-GO**。
 
+浏览器布局等待修正与本轮原始证据提交：`7bf4daf8abdfa0a4ac51468ee89842237fa2f015`（`7bf4daf`）。
+
 ## 已交付
 
 - 打包器显式选择普通或 Free 入口，保留 Free SQLite 对象与迁移。归档回归从实际 `wrangler.toml` 识别运行时，拒绝混合构建、跨入口替换和冲突覆盖；关闭再次打包。

@@ -1,4 +1,5 @@
 ### Free 独立候选归档、升级回归与真实归档云端验证（2027-01-03）
+* **浏览器修正与证据提交**：`7bf4daf8abdfa0a4ac51468ee89842237fa2f015`（Short: `7bf4daf`）。保留 320px 严格断言与暗色截图诊断；Windows 后续像素/登录超时如实记录，未放宽门槛。
 * **关联提交 (Git Commit)**：`635531c6c8e0b740da4fe1d017719036ce6c7332`（Short: `635531c`）。备份修复提交 `d308bda1eaee06a03fa03795af0aa61ef7f42e62`（Short: `d308bda`），GitHub 备份分支 `backup/beta-reaudit-20270102`。
 * **部署环境 (Deployment)**：独立 `pqc/develop`、一次性本地栈与 Free 云端探针；生产未部署、未切流。
 * **功能需求与变更清单 (Changes & Feature Alignment)**：
