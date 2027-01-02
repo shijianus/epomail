@@ -1,0 +1,54 @@
+{
+  "schema": "epomail.edition-split.pqc-ci.v1",
+  "observedAt": "2027-01-02T06:35:50.5058817Z",
+  "sha": "569ca0ea1bd43c363b3518aa641b22f4f7115972",
+  "checks": [
+    {
+      "name": "Quality Gates",
+      "id": 53259774247,
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259774247",
+      "failedJobs": [
+        {
+          "name": "Worker (full test suite + deploy dry-run)",
+          "failedSteps": [
+            "D01 upgrade and D02 reader rollback (three local Workers, single and dual D1)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Offline Secret Scanning Gate",
+      "id": 53259774330,
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259774330",
+      "failedJobs": [
+        {
+          "name": "Offline Credential & Fixture Gate",
+          "failedSteps": [
+            "Scan push history with gitleaks"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Security Audit",
+      "id": 53259774241,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259774241",
+      "failedJobs": []
+    },
+    {
+      "name": "Edition boundary",
+      "id": 53259774226,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259774226",
+      "failedJobs": []
+    }
+  ],
+  "deliveryApproved": false
+}

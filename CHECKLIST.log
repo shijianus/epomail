@@ -1,14 +1,17 @@
 ### PQC 交付审计与普通免费版分链（2027-01-02）
-* **关联提交 (Git Commit)**：`c7d05ec0fa533dc7ab1df358ba11f2d93d9d4bf0`（Short: `c7d05ec`，通用门禁）；免费链 `f9e3563718a2d7253613ae11e9313091b13d9d88`（Short: `f9e3563`）。
+* **关联提交 (Git Commit)**：`569ca0ea1bd43c363b3518aa641b22f4f7115972`（Short: `569ca0e`，审计与 PQC 标记）；`c7d05ec0fa533dc7ab1df358ba11f2d93d9d4bf0`（Short: `c7d05ec`，通用门禁）；免费链 `f9e3563718a2d7253613ae11e9313091b13d9d88`（Short: `f9e3563`）。
 * **部署环境 (Deployment)**：本地全真栈及 GitHub 分链；无生产变更、无套餐升级。
 * **功能需求与变更清单 (Changes & Feature Alignment)**：
     - [x] 独立 `release/free` 与 `pqc/develop`；免费链无 PQC 历史、专用功能或研究依赖。
     - [x] 可信目标分支检查器、版本标记、PQC CI 覆盖；免费分支启用适用于管理员的必需门禁。
     - [x] 关闭旧 PQC 合入普通发布链 PR #6，API 确认未合并。
+    - [x] 本地原发布分支的 PQC 历史完整保留至 archive 分支，普通分支重新对齐无 PQC 的远端。
 * **自动化测试与核验清单 (Verification Checklist)**：
     - [x] PQC 27/27、workerd 3/3、专用浏览器 Worker 5/5、全真栈冒烟 27/27，清理完成。
     - [x] 分链两工作树各 4/4；构建、Worker dry-run、六语言三项通过，保留 Wrangler 多环境提示。
     - [x] 免费运行时代码与远端基线无差异；远端分链 CI 成功。
+    - [x] 完整 Worker `68/68` 文件、`930/930` 测试通过，退出 0；两次整包浏览器失败保留。
+    - [x] 本轮清理：Worker 套件退出曾报 EBUSY；准确目录删除被自动审批拒绝且未执行，随后短/长路径只读复核均不存在。原警告与拒绝完整保留，不覆盖旧轮历史遗留。
     - [ ] 完整产品放行：PQC 最新候选 CI、本轮整包浏览器、G-E0/E 产品与人工门禁未通过；普通版继承的依赖/历史扫描亦未签收。
 * **完整审计**：[当前审计索引](REPORTS.md#pqc-delivery-split-20270102)。
 
