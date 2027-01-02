@@ -1,3 +1,22 @@
+### Free SQLite 运行方式、503 根因与 PQC 云端资源验证（2027-01-02）
+* **关联提交 (Git Commit)**：`2389a54e8ee358ca3678c3ff8890909980d10b20`（Short: `2389a54`）。已推送独立 `pqc/develop`。
+* **部署环境 (Deployment)**：本地全真栈与 Cloudflare Free 临时隔离资源；生产 Version `4e0cdcc2-0e77-4b1f-89f9-f3b594370609` 及既有 Staging 均保持不变。
+* **功能需求与变更清单 (Changes & Feature Alignment)**：
+    - [x] 60 次原实现云端测试中取得 4 次 503 对应 `exceededCpu` 真日志；保留 210,000 次契约，不采用仍受限的原生同步替换。
+    - [x] 实现独立 Free SQLite Durable Object API 入口、固定单对象、原授权/存储委托、缺绑定明确拒绝及真实边缘 TLS 观测保留。
+    - [x] 增加临时密码/PQC/邮箱云端探针，区分边缘 10 ms 与 SQLite 对象 30,000 ms，必须双层真实日志齐全；新增资源与来源/归档绑定门禁。
+    - [x] 修复既有三版本升级夹具 Wasm 模块加载；CI 增加 Free 构建、本地全栈及浏览器检查。
+* **自动化测试与核验清单 (Verification Checklist)**：
+    - [x] 最终 Free 云端：独立密码 30/30、PQC 正反例 30/30、真实邮箱 67/67；0 个 5xx，全部关联双层执行日志。
+    - [x] 边缘 CPU 峰值均 1 ms；密码/PQC/邮箱对象峰值分别 164 / 98 / 387 ms；资源检查器返回 `PASS_FREE_RESOURCE_CHECKS`、`fullProductAcceptance=false`。
+    - [x] 六语言静态三项、正式登录/主站构建（12.94s / 28.24s）、Worker 与 Free dry-run 均通过。
+    - [x] 根套件 459/459；后续聚焦 50/50、最终门禁 26/26；既有定向 Worker 19 项及新 Free 入口 6/6 通过。
+    - [x] 正常/Free 本地全栈各 27/27，Free 浏览器 80/80；D01/D02 单库/双库四组通过。
+    - [x] 零本轮测试资源残留：final 清理复核 19 个不同临时 Worker 全部不存在，最终 D1/KV/SQLite 类删除成功；本地 EBUSY 警告后准确目录只读复核均不存在。
+    - [x] 当前跟踪树凭据扫描 1564 文件零命中；提交钩子内置扫描通过，gitleaks 未安装，不冒充完整/历史凭据扫描。
+    - [ ] 整体公测：E1–E6 产品流程、真实 MX/外发/webhook/附件/删除的 Free 全链路预算、长稳/内存/并发、干净冻结候选的远端 CI 和独立签收仍缺。
+* **专项记录**：[完整证据与失败保留](doc/free-plan-pqc-validation-2027-01-02.md) · [报告索引](REPORTS.md#free-pqc-cloud-20270102)。未升级套餐、未合入普通免费链、未生产切流。
+
 ### PQC 交付审计与普通免费版分链（2027-01-02）
 * **关联提交 (Git Commit)**：`569ca0ea1bd43c363b3518aa641b22f4f7115972`（Short: `569ca0e`，审计与 PQC 标记）；`c7d05ec0fa533dc7ab1df358ba11f2d93d9d4bf0`（Short: `c7d05ec`，通用门禁）；免费链 `f9e3563718a2d7253613ae11e9313091b13d9d88`（Short: `f9e3563`）。
 * **部署环境 (Deployment)**：本地全真栈及 GitHub 分链；无生产变更、无套餐升级。

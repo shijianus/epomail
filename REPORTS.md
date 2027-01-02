@@ -1,3 +1,24 @@
+<a id="free-pqc-cloud-20270102"></a>
+
+### Cloudflare Free 资源根因与 SQLite/PQC 运行方式专项（2027-01-02）
+
+* **关联提交 (Git Commit)**：`2389a54e8ee358ca3678c3ff8890909980d10b20`（Short: `2389a54`），独立 `pqc/develop` 已推送。
+* **专项文档索引 (Detailed Doc)**：[Free 运行方式、完整方法与失败记录](doc/free-plan-pqc-validation-2027-01-02.md)。
+* **体检/审计范围与方法 (Scope & Methodology)**：
+    1. 原 Free 账户的临时隔离 Worker/D1/KV；保留生产与既有 Staging，不升级/切流/合并普通链。用平台 `100328` 校验免费账户限制。
+    2. 原密码云端对照、原生同步诊断、真实候选 API 冷启动/登录/投递、固定 PQC 完整复合验签；请求与脱敏 tail 的执行模型、版本、结果及 CPU 关联。
+* **核心发现与缺陷矩阵 (Key Findings & Matrix)**：
+    - **[P1·资源根因已确认]**：原 60 次密码测试中的 4 次 503 均为 `exceededCpu`。普通请求成功时也可能消耗 100–220 ms，不能据短时成功签收 10 ms 普通 Free Worker 预算。
+    - **[已验证的免费方案]**：SQLite Durable Objects 在 Free 可用。新入口将原应用 API 委托到固定对象，保持 210,000 次密码与原授权/数据模型；边缘与对象分别按 10 / 30,000 ms 检查，不把内部转发伪装为零成本。
+    - **[P1·完整产品仍阻断]**：PQC E1–E6、实际密文邮件 UI/生命周期、低配真机/恢复、真实邮件链路资源与长稳尚未完成；本次不是 GO_PUBLIC_BETA。
+* **治理修复与回归结果 (Fixes & Verification)**：
+    - 最终密码 30/30、PQC 三种正反例各十次共 30/30、真实邮箱 67/67，零 5xx，双层日志齐全；边缘峰值 1 ms，对象峰值分别 164 / 98 / 387 ms。
+    - [资源门禁](doc/validation/free-plan-resource-acceptance-2027-01-02.json)为 `PASS_FREE_RESOURCE_CHECKS`、`fullProductAcceptance=false`；正式 Free 发布还要求相同干净候选 SHA、相同归档与原完整产品门禁，不允许把本轮工作树探针直接升级为发布批准。
+    - 新 Free 本地冒烟 27/27、浏览器 80/80；根 459/459，聚焦 50/50、最终门禁 26/26，Free Worker 6/6 与原定向 19 项通过，三版本单/双库四组通过；构建、dry-run、六语言三项通过。原有两处工作区 Wasm 夹具修正经验证纳入本次提交。
+    - 失败样本、部署传播期 404/500、日志缺失、首次运行工具环境失败与 EBUSY 清理警告全部保留；后续就绪/日志关联与 keepalive 修正后通过，不删除不利结果。
+    - [最终清理及部署回读](doc/validation/free-cloud-final-cleanup-2027-01-02.json)：19 个不同临时 Worker 均不存在，最后一组 D1/KV/SQLite 类已删除；生产 Version 和原 Staging 未改变。本地准确 EBUSY 目录随后已不存在。
+    - 远端新提交 CI 已触发，尚不据未完成的 CI 签收；离线提交扫描仅内置规则，gitleaks 缺失如实记录。
+
 <a id="pqc-delivery-split-20270102"></a>
 
 ### PQC 当前版本交付审计与免费版独立分链（2027-01-02）
