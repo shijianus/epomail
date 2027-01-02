@@ -1,0 +1,112 @@
+{
+  "observedAt": "2027-01-01T16:52:49.994Z",
+  "sourceSha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+  "artifactTarSha256": "e9f8187c08393c401fceacc56ad93f93cfec96a9d230896bb486dccb3e13c16e",
+  "sourceVerified": true,
+  "deployedOriginalCiBytes": true,
+  "productionAuthorization": "User explicitly instructed deploying updates to mail.epocanvas.com and using epomail.cyou / epomail.bond for tests.",
+  "fullPublicBetaPromoted": false,
+  "staging": {
+    "worker": "epomail-staging",
+    "versionId": "7dad8b73-a9a8-45bc-a846-9cd4b7bbb2ac",
+    "deploymentId": "583a05b4-ebdb-4809-8a24-d63132c4dbfa",
+    "createdOn": "2027-01-01T16:42:28.450675Z",
+    "trafficPercentage": 100,
+    "previewUrlsEnabled": false,
+    "databases": [
+      {
+        "name": "db",
+        "id": "508d7025-d5d1-4cbb-a149-5e2337bedb1d"
+      },
+      {
+        "name": "MAIL_DB",
+        "id": "508d7025-d5d1-4cbb-a149-5e2337bedb1d"
+      },
+      {
+        "name": "USER_DB",
+        "id": "508d7025-d5d1-4cbb-a149-5e2337bedb1d"
+      }
+    ],
+    "kv": [
+      {
+        "name": "kv",
+        "id": "08196b1a74864d0784897caaef74cf57"
+      }
+    ],
+    "switches": [
+      {
+        "name": "EMAIL_OUTBOUND_ENABLED",
+        "value": "true"
+      },
+      {
+        "name": "ENVIRONMENT",
+        "value": "staging"
+      },
+      {
+        "name": "PERSONAL_FORWARDING_ENABLED",
+        "value": "false"
+      },
+      {
+        "name": "TRANSPORT_INFO_ENABLED",
+        "value": "true"
+      }
+    ]
+  },
+  "production": {
+    "worker": "epomail",
+    "versionId": "f911c1c6-ae8e-4217-8494-97f347ae0334",
+    "deploymentId": "b6dffc6d-aa93-4b3b-91d4-1d346852d6b2",
+    "createdOn": "2027-01-01T16:47:49.010113Z",
+    "trafficPercentage": 100,
+    "previewUrlsEnabled": false,
+    "databases": [
+      {
+        "name": "db",
+        "id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8"
+      },
+      {
+        "name": "MAIL_DB",
+        "id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8"
+      },
+      {
+        "name": "USER_DB",
+        "id": "542cbca1-fce5-41c5-93f2-c1d04fa919e8"
+      }
+    ],
+    "kv": [
+      {
+        "name": "kv",
+        "id": "e708c64d291e42c3a03b896914d42575"
+      }
+    ],
+    "switches": [
+      {
+        "name": "EMAIL_OUTBOUND_ENABLED",
+        "value": "false"
+      },
+      {
+        "name": "ENVIRONMENT",
+        "value": "production"
+      },
+      {
+        "name": "PERSONAL_FORWARDING_ENABLED",
+        "value": "false"
+      },
+      {
+        "name": "TRANSPORT_INFO_ENABLED",
+        "value": "false"
+      }
+    ],
+    "origin": "https://mail.epocanvas.com",
+    "runtimeIdentity": {
+      "sha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+      "versionId": "f911c1c6-ae8e-4217-8494-97f347ae0334"
+    },
+    "rollback": {
+      "versionId": "4e0cdcc2-0e77-4b1f-89f9-f3b594370609",
+      "previousDeploymentId": "c038defa-7278-4bda-bebf-59ae141d137e",
+      "schema": "Additive v3_33 attachment schema compatible with prior reader; no protected-format new writes",
+      "testedRollbackEnvironment": "local exact multi-version upgrade/downgrade; no destructive production rollback drill"
+    }
+  }
+}

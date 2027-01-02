@@ -1,0 +1,50 @@
+{
+  "observedAt": "2027-01-01T17:17:02.438Z",
+  "domain": "epomail.cyou",
+  "dnsAttempts": [
+    {
+      "credentialKind": "existing-worker-authorization",
+      "httpStatus": 403,
+      "success": false
+    },
+    {
+      "credentialKind": "existing-operator-authorization",
+      "httpStatus": 200,
+      "success": true
+    }
+  ],
+  "changes": [
+    {
+      "type": "TXT",
+      "name": "resend._domainkey.epomail.cyou",
+      "action": "create",
+      "httpStatus": 200,
+      "success": true
+    },
+    {
+      "type": "MX",
+      "name": "send.epomail.cyou",
+      "action": "create",
+      "httpStatus": 200,
+      "success": true
+    },
+    {
+      "type": "TXT",
+      "name": "send.epomail.cyou",
+      "action": "create",
+      "httpStatus": 200,
+      "success": true
+    },
+    {
+      "type": "CNAME",
+      "name": "rsend.epomail.cyou",
+      "action": "create",
+      "httpStatus": 200,
+      "success": true
+    }
+  ],
+  "rootMxUntouched": true,
+  "updated": true,
+  "verificationRequested": true,
+  "verificationHttpStatus": 200
+}

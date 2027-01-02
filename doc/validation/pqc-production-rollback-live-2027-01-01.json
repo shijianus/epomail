@@ -1,0 +1,105 @@
+{
+  "observedAt": "2027-01-01T17:10:54.976Z",
+  "sourceSha": "45e75d6974fa2a18b64f87a3e355ee4d3f733a89",
+  "origin": "https://mail.epocanvas.com",
+  "versionId": "4e0cdcc2-0e77-4b1f-89f9-f3b594370609",
+  "checks": [
+    {
+      "id": "EXACT-ACTIVE-CI-CANDIDATE",
+      "status": "PASS"
+    },
+    {
+      "id": "PRODUCTION-RESOURCES-AND-OUTBOUND-POLICY",
+      "status": "PASS"
+    },
+    {
+      "id": "BOTH-DOMAIN-REAL-LOGIN-AND-MAILBOX",
+      "status": "PASS",
+      "accounts": 2
+    },
+    {
+      "id": "ANONYMOUS-API-DENIED",
+      "status": "PASS"
+    },
+    {
+      "id": "REAL-CROSS-DOMAIN-INTERNAL-MAIL-ATTACHMENT-AND-IDEMPOTENCY",
+      "status": "PASS",
+      "attachmentBytes": 58,
+      "attachmentSha256": "7e13453bb8a38ad4a08fc6d6f64e4ba168f63fea4ac868abbcc33c406719c790",
+      "providerUsed": false
+    },
+    {
+      "id": "PRODUCTION-EXTERNAL-OUTBOUND-REMAINS-DISABLED",
+      "status": "PASS"
+    },
+    {
+      "id": "AUTHENTICATED-BROWSER-WITH-REAL-API-SESSION",
+      "status": "PASS",
+      "browserFormLogin": false,
+      "sessionIssuedByRealPasswordEndpoint": true
+    },
+    {
+      "id": "PRODUCTION-BROWSER-1440",
+      "status": "PASS",
+      "horizontalOverflow": false,
+      "verifiedMailSubjectRendered": true
+    },
+    {
+      "id": "PRODUCTION-BROWSER-390",
+      "status": "PASS",
+      "horizontalOverflow": false,
+      "verifiedMailSubjectRendered": true
+    },
+    {
+      "id": "PRODUCTION-BROWSER-NO-PAGEERROR",
+      "status": "PASS"
+    },
+    {
+      "id": "UNCHANGED-ACTIVE-DEPLOYMENT-AFTER-ACCEPTANCE",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "fixtureUserIds": [
+      998223,
+      998224
+    ],
+    "fixtureUsersPhysicallyDeleted": 2,
+    "testMailAndObjectLocatorsDeleted": true,
+    "sessionsRevoked": true,
+    "browserClosed": true
+  },
+  "scope": "authorized-production-update-verification; not a public-beta signoff",
+  "deploymentId": "a6dfcdb9-6771-4bd5-8603-b3a97b63303f",
+  "externalMail": {
+    "scope": "independent-provider-to-real-MX ingress harness; not application outbound or webhook acceptance",
+    "attempts": [
+      {
+        "recipientDomain": "epomail.bond",
+        "senderDomain": "epomail.bond",
+        "provider": "resend",
+        "providerHttpStatus": 200,
+        "providerIdSha256": "c4346b4d95f2341da74c93f6914e045bf01ebe931f702fde6c2b3859c0359f8a",
+        "ingressElapsedMs": 7302,
+        "inboundClaimState": "COMPLETE",
+        "rawSha256": "b4a4c360a7ca2c16e07305935af3ebf4aec83c1eeface66398f7fa04e096a981",
+        "attachmentSha256": "65e351a03ce77c1e39e5417c18730361b30f794414422dae39aa1b8055467f53",
+        "status": "PASS"
+      },
+      {
+        "recipientDomain": "epomail.cyou",
+        "senderDomain": "epomail.bond",
+        "provider": "resend",
+        "providerHttpStatus": 200,
+        "providerIdSha256": "1478ec8f055dce113c0cadac3dadda747dbf439ab463daabe557856801a5dc3c",
+        "ingressElapsedMs": 8037,
+        "inboundClaimState": "COMPLETE",
+        "rawSha256": "c5a9bcf4d691546915c8f584a660ad12b13eddeace0b662ecd61d9dce3f802ad",
+        "attachmentSha256": "3e66b7f763fac55fa1ad1c86028eaaecdc4af0d68b31850113429eeb771ac2f1",
+        "status": "PASS"
+      }
+    ],
+    "passed": true
+  },
+  "passed": true
+}

@@ -1,0 +1,44 @@
+{
+  "observedAt": "2027-01-01T17:16:30.408Z",
+  "domain": "epomail.cyou",
+  "httpStatus": 201,
+  "created": true,
+  "records": [
+    {
+      "record": "DKIM",
+      "name": "resend._domainkey",
+      "value": "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC/Z8zL1IB/tLn9nKOAeyMqO/XFVeWax5h8wPr5RCtocHptAfQihXA10z8rOP0qXbUxqGT/laUW95XF9dqHWaKl3OO3tMLGvyZuyCVqy1CVXjkZ7hqBi2qk7gpEDp5KLFI+DzGocelGTD9eB9UaVUgo8lZvMqmes9PSYP1TBSpRYwIDAQAB",
+      "type": "TXT",
+      "status": "not_started",
+      "ttl": "Auto"
+    },
+    {
+      "record": "SPF",
+      "name": "send",
+      "type": "MX",
+      "ttl": "Auto",
+      "status": "not_started",
+      "value": "feedback-smtp.us-east-1.amazonses.com",
+      "priority": 10
+    },
+    {
+      "record": "SPF",
+      "name": "send",
+      "value": "v=spf1 include:amazonses.com ~all",
+      "type": "TXT",
+      "ttl": "Auto",
+      "status": "not_started"
+    },
+    {
+      "record": "SPF",
+      "name": "rsend",
+      "value": "send.forge.rmta.net",
+      "type": "CNAME",
+      "status": "not_started",
+      "ttl": "Auto"
+    }
+  ],
+  "domainId": "26d4463a-10b2-4ef4-a709-197704f175cb",
+  "productionMxChanged": false,
+  "paidPlanPurchased": false
+}

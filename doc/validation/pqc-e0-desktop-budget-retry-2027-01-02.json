@@ -1,0 +1,93 @@
+{
+  "schema": "epomail.pqc.e0-browser.v1",
+  "profile": "epm-openpgp-pq-v1",
+  "implementation": "openpgp@6.4.0",
+  "observedAt": "2027-01-02T03:50:56.433Z",
+  "scope": "same-library-node-browser-web-worker",
+  "checks": [
+    {
+      "id": "BROWSER-WORKER-GENERATE-AND-RESTORE",
+      "status": "PASS",
+      "elapsedMs": 1049.7000002861023,
+      "certificateBytes": 10204,
+      "protectedBackupBytes": 10470
+    },
+    {
+      "id": "BROWSER-BACKUP-RESTORED-IN-NODE",
+      "status": "PASS"
+    },
+    {
+      "id": "NODE-BROWSER-BIDIRECTIONAL-4096",
+      "status": "PASS",
+      "elapsedMs": 75.5,
+      "scope": "same-implementation-cross-runtime",
+      "payloadBytes": 4096,
+      "ciphertextBytes": 10113
+    },
+    {
+      "id": "NODE-BROWSER-BIDIRECTIONAL-131072",
+      "status": "PASS",
+      "elapsedMs": 67.39999961853027,
+      "scope": "same-implementation-cross-runtime",
+      "payloadBytes": 131072,
+      "ciphertextBytes": 137092
+    },
+    {
+      "id": "WORKER-LOCK-REJECTS-PRIVATE-USE",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "webWorkerTerminated": true,
+    "browserClosed": true,
+    "loopbackServerClosed": true
+  },
+  "browser": "153.0.8010.12",
+  "device": {
+    "kind": "desktop-browser",
+    "cpuSlowdown": 1,
+    "physicalMobileDevice": false
+  },
+  "performance": [
+    {
+      "samples": 30,
+      "payloadBytes": 327680,
+      "maxCiphertextBytes": 333719,
+      "encrypt": {
+        "p50Ms": 32.40000009536743,
+        "p95Ms": 54.40000009536743,
+        "maxMs": 67.69999980926514
+      },
+      "decryptVerify": {
+        "p50Ms": 18.700000286102295,
+        "p95Ms": 25.59999990463257,
+        "maxMs": 27.5
+      },
+      "workerHeapMeasurement": "UNAVAILABLE",
+      "scope": "synthetic-binary-payload; no mail-product-integration",
+      "withinDesktopTypicalBudget": true
+    },
+    {
+      "samples": 30,
+      "payloadBytes": 8323072,
+      "maxCiphertextBytes": 8329591,
+      "encrypt": {
+        "p50Ms": 84,
+        "p95Ms": 126.5,
+        "maxMs": 131.19999980926514
+      },
+      "decryptVerify": {
+        "p50Ms": 77.59999990463257,
+        "p95Ms": 107.90000009536743,
+        "maxMs": 113.7999997138977
+      },
+      "workerHeapMeasurement": "UNAVAILABLE",
+      "scope": "synthetic-binary-payload; no mail-product-integration",
+      "withinDesktopTypicalBudget": null
+    }
+  ],
+  "passed": true,
+  "independentInterop": "NOT_RUN",
+  "mobileDeviceBudget": "NOT_RUN",
+  "productionEnabled": false
+}

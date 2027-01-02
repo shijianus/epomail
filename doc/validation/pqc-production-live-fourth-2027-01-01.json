@@ -1,0 +1,77 @@
+{
+  "observedAt": "2027-01-01T16:57:01.507Z",
+  "sourceSha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+  "origin": "https://mail.epocanvas.com",
+  "versionId": "f911c1c6-ae8e-4217-8494-97f347ae0334",
+  "checks": [
+    {
+      "id": "EXACT-ACTIVE-CI-CANDIDATE",
+      "status": "PASS"
+    },
+    {
+      "id": "PRODUCTION-RESOURCES-AND-OUTBOUND-POLICY",
+      "status": "PASS"
+    },
+    {
+      "id": "BOTH-DOMAIN-REAL-LOGIN-AND-MAILBOX",
+      "status": "PASS",
+      "accounts": 2
+    },
+    {
+      "id": "ANONYMOUS-API-DENIED",
+      "status": "PASS"
+    },
+    {
+      "id": "REAL-CROSS-DOMAIN-INTERNAL-MAIL-ATTACHMENT-AND-IDEMPOTENCY",
+      "status": "PASS",
+      "attachmentBytes": 58,
+      "attachmentSha256": "7ccb8dd5b2445582a023901ab0d5f54a877c2ca71ec32fe6290104094a4346be",
+      "providerUsed": false
+    },
+    {
+      "id": "PRODUCTION-EXTERNAL-OUTBOUND-REMAINS-DISABLED",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "fixtureUserIds": [
+      998219,
+      998220
+    ],
+    "fixtureUsersPhysicallyDeleted": 2,
+    "testMailAndObjectLocatorsDeleted": true,
+    "sessionsRevoked": true,
+    "browserClosed": true
+  },
+  "scope": "authorized-production-update-verification; not a public-beta signoff",
+  "deploymentId": "b6dffc6d-aa93-4b3b-91d4-1d346852d6b2",
+  "externalMail": {
+    "scope": "independent-provider-to-real-MX ingress harness; not application outbound or webhook acceptance",
+    "attempts": [
+      {
+        "recipientDomain": "epomail.bond",
+        "senderDomain": "epomail.cyou",
+        "provider": "resend",
+        "providerHttpStatus": 401,
+        "status": "BLOCKED",
+        "reason": "Provider rejected authorized test delivery",
+        "providerErrorCode": "validation_error"
+      },
+      {
+        "recipientDomain": "epomail.cyou",
+        "senderDomain": "epomail.bond",
+        "provider": "resend",
+        "providerHttpStatus": 401,
+        "status": "BLOCKED",
+        "reason": "Provider rejected authorized test delivery",
+        "providerErrorCode": "validation_error"
+      }
+    ],
+    "passed": false
+  },
+  "failure": {
+    "name": "TimeoutError",
+    "message": "page.waitForResponse: Timeout 30000ms exceeded while waiting for event \"response\""
+  },
+  "passed": false
+}

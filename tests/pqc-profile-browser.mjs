@@ -38,6 +38,26 @@ onmessage=async ({data})=>{
       const ciphertext=await profile.encrypt(data.expected,handle,data.certificate,data.fingerprint);
       const signature=await profile.sign(data.challenge,handle);
       result={ciphertext,signature,verified:true};
+    } else if(data.operation==='budget') {
+      const samples=[];
+      const bytes=new Uint8Array(data.size);
+      for(let offset=0;offset<bytes.length;offset+=65536)crypto.getRandomValues(bytes.subarray(offset,offset+65536));
+      let maxCiphertextBytes=0;
+      try {
+        for(let i=0;i<data.samples;i++){
+          const t=performance.now();
+          const ciphertext=await profile.encrypt(bytes,handle,data.certificate,data.fingerprint);
+          const encrypted=performance.now();
+          const clear=await profile.decrypt(ciphertext,handle,identity.publicCertificate,identity.fingerprint);
+          const decrypted=performance.now();
+          assert(clear.bytes.length===bytes.length&&clear.bytes.every((v,j)=>v===bytes[j]));
+          samples.push({encryptMs:encrypted-t,decryptVerifyMs:decrypted-encrypted});
+          maxCiphertextBytes=Math.max(maxCiphertextBytes,ciphertext.length);
+          ciphertext.fill(0);clear.bytes.fill(0);
+        }
+      } finally {bytes.fill(0);}
+      const stats=key=>{const v=samples.map(s=>s[key]).sort((a,b)=>a-b);return {p50Ms:v[Math.ceil(v.length*.5)-1],p95Ms:v[Math.ceil(v.length*.95)-1],maxMs:v[v.length-1]};};
+      result={samples:samples.length,payloadBytes:data.size,maxCiphertextBytes,encrypt:stats('encryptMs'),decryptVerify:stats('decryptVerifyMs'),workerHeapMeasurement:'UNAVAILABLE'};
     } else if(data.operation==='lock') {
       assert(profile.lock(handle));
       try {await profile.sign(new Uint8Array([1]),handle);throw Error('LOCK_NOT_ENFORCED');}
@@ -71,6 +91,13 @@ try {
   report.browser = browser.version();
   context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
+  const slowdown = Number(process.env.EPOMAIL_PQC_CPU_SLOWDOWN || 1);
+  assert.ok([1, 4].includes(slowdown), 'CPU slowdown must be 1 or 4');
+  if (slowdown !== 1) {
+    const session = await context.newCDPSession(page);
+    await session.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
+  }
+  report.device = { kind: 'desktop-browser', cpuSlowdown: slowdown, physicalMobileDevice: false };
   await page.goto(origin, { waitUntil: 'load' });
   await page.evaluate(() => {
     globalThis.e0Worker = new Worker('/worker.mjs', { type: 'module' });
@@ -81,7 +108,7 @@ try {
     const response = await page.evaluate(async payload => {
       const id = crypto.randomUUID();
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { e0Requests.delete(id); reject(Error('E0_WORKER_TIMEOUT')); }, 60000);
+        const timer = setTimeout(() => { e0Requests.delete(id); reject(Error('E0_WORKER_TIMEOUT')); }, payload.operation === 'budget' ? 300000 : 60000);
         e0Requests.set(id, value => { clearTimeout(timer); e0Requests.delete(id); resolve(value); });
         const parsed = { ...payload, id };
         for (const key of ['ciphertext', 'certificate', 'expected', 'challenge']) if (parsed[key]) parsed[key] = Uint8Array.from(parsed[key]);
@@ -119,6 +146,18 @@ try {
     report.checks.push({ id: `NODE-BROWSER-BIDIRECTIONAL-${size}`, status: 'PASS', elapsedMs: reply.elapsedMs,
       scope: 'same-implementation-cross-runtime', payloadBytes: size, ciphertextBytes: ciphertext.length });
     input.fill(0); ciphertext.fill(0); clear.bytes.fill(0);
+  }
+  if (process.env.EPOMAIL_PQC_BUDGET === 'true') {
+    report.performance = [];
+    for (const size of [320 * 1024, 8 * 1024 * 1024 - 65536]) {
+      const measured = await call({ operation: 'budget', size, samples: 30,
+        certificate: [...alice.publicCertificate], fingerprint: alice.fingerprint });
+      const result = measured.result;
+      assert.equal(result.samples, 30); assert.ok(result.maxCiphertextBytes <= 8 * 1024 * 1024);
+      report.performance.push({ ...result, scope: 'synthetic-binary-payload; no mail-product-integration',
+        withinDesktopTypicalBudget: size === 320 * 1024
+          ? result.encrypt.p95Ms <= 1500 && result.decryptVerify.p95Ms <= 1500 : null });
+    }
   }
   assert.equal((await call({ operation: 'lock' })).result.locked, true);
   report.checks.push({ id: 'WORKER-LOCK-REJECTS-PRIVATE-USE', status: 'PASS' });

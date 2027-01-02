@@ -1,0 +1,24 @@
+{
+  "observedAt": "2027-01-02T03:47:27.868Z",
+  "provider": "resend",
+  "credentialSource": "user supplied; protected local file; never committed",
+  "domainReadHttpStatus": 200,
+  "domains": [
+    {
+      "domain": "epomail.cyou",
+      "status": "verified"
+    },
+    {
+      "domain": "epomail.bond",
+      "status": "verified"
+    }
+  ],
+  "updated": true,
+  "targetDomains": [
+    "epomail.bond",
+    "epomail.cyou"
+  ],
+  "otherDomainEntriesPreserved": true,
+  "cacheInvalidated": true,
+  "outboundPolicyChanged": false
+}

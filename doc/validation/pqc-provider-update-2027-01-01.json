@@ -1,0 +1,6 @@
+{
+  "schema": "epomail.evidence-redirect.v1",
+  "note": "The reused operational script overwrote this untracked path on 2027-01-02. Its actual dated provider update is preserved at the linked path. The 2027-01-01 401 outcomes are recorded in REPORTS.md; this file is not original 2027-01-01 evidence.",
+  "currentEvidence": "provider-update-2027-01-02.json",
+  "historicalRecord": "../../REPORTS.md#pqc-production-delivery-20270101"
+}

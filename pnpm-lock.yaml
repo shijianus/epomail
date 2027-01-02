@@ -14,6 +14,9 @@ importers:
       playwright:
         specifier: ^1.63.0
         version: 1.63.0
+      wabt:
+        specifier: 1.0.39
+        version: 1.0.39
 
 packages:
 
@@ -39,6 +42,10 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  wabt@1.0.39:
+    resolution: {integrity: sha512-ba+dRL/75VQQY7RkU/CgriGbkoWAfS8TDyUlJfJhJ8KhtXgMl5dhNvoPNUcQ9IWRhW8u41glMSuZeTvsYq2rRg==}
+    hasBin: true
+
 snapshots:
 
   eckey-utils@0.7.14: {}
@@ -52,3 +59,5 @@ snapshots:
   playwright@1.63.0:
     dependencies:
       playwright-core: 1.63.0
+
+  wabt@1.0.39: {}

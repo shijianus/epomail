@@ -1,4 +1,93 @@
+<a id="pqc-beta-20270102"></a>
+
+### PQC 运行时与公测整包推进、真实 MX 收信及 Free 资源阻断（2027-01-02）
+
+* **关联提交 (Git Commit)**：待本轮实现提交后归档完整 SHA。
+* **专项文档**：[完整矩阵与复现](doc/pqc-beta-validation-2027-01-02.md)。
+* **用户最新决定**：不升级 Workers 套餐，保持生产版本；已按用户明确指令更新两域供应商密钥。没有降低密码迭代、开启外发或再次生产切流。
+* **生产纠偏**：控制面与运行时确认活动 Version 为 `4e0cdcc2-0e77-4b1f-89f9-f3b594370609`，Deployment `a6dfcdb9-6771-4bd5-8603-b3a97b63303f`，源码标识 `45e75d6974fa2a18b64f87a3e355ee4d3f733a89`。下方 1 月 1 日顶部维护更新记录之后，17:03 UTC 已因 Free CPU 资源问题回退，先前报告遗漏该事实；以本节和[回退原始证据](doc/validation/pqc-production-rollback-live-2027-01-01.json)为准。
+* **完整实现**：继承生产既有 Wasm，加上无损可读 WAT、固定工具逐字节复现、全部实例内存清理、异步输入隔离、模块失败拒绝、制品中单一模块的 Git 字节校验；登录/注册/MFA/Passkey/OAuth 的六语言网关错误、30 秒截止及非成功 HTTP 拒绝。210,000 次默认密码参数保持。
+* **PQC**：真实 workerd 公开证书和复合挑战验签 3 项通过；独立 OpenPGP.js / Bouncy Castle 双向 3 项重跑通过；桌面和 4 倍 CPU 限速各按典型/接近 8 MiB 包 30 次回读。典型桌面加密/解密验签 P95 54.4/25.6 ms，最大包 126.5/107.9 ms。物理移动设备、堆峰值和独立签核未齐；E01 据证关闭，本地 11/11、验收 6/38，G-E0/G-E 仍关闭。
+* **真实邮件**：[供应商密钥有效](doc/validation/provider-update-2027-01-02.json)，两域均 verified；独立供应商 → 真实 MX → 当前生产入库及附件摘要一致，7.420 / 7.952 秒；双域功能及桌面/移动浏览器 11 项通过。临时账号、会话、邮件、对象与队列 finally 清理。[生产未换版本验收](doc/validation/production-mx-2027-01-02.json)不冒充新候选或公网外发/回调签收。
+* **真实停止证据**：本地原生接口可算，但[云端原生](doc/validation/native-password-cloud-diagnostic-2027-01-02.json)仍限制 100,000 次，已否决替换；[既有 Wasm 云端 30 次](doc/validation/wasm-password-cloud-2027-01-02.json)有 5 次 503。全部探针 Worker 已删除，没有数据库或对象。Free 不能签收公开放量；尊重用户不升级决定。
+* **已完成本地核验**：根 Node 443/443；密码/WAT 11/11；登录类型与 37/37、登录浏览器 15/15；真栈冒烟 27/27、隐私 11/11、主邮箱浏览器 80/80；构建及六语言四项通过。Worker 相关最终专项及完整套件、压力、候选 CI 结果完成后另补，不将进行中写成 PASS。
+* **原始失败保留**：默认 headless-shell ICU 启动失败，完整 Chromium 重跑通过；原生云端不支持、Wasm 云端 503 与构建的 Wrangler 多环境提示均保留。历史凭据账户侧处置、A1 真实后端预算/批准、A2/A3、E 产品、恢复与人工门禁没有勾销。
+
 # Ep
+
+<a id="pqc-production-delivery-20270101"></a>
+
+### 同制品生产更新、双域验收与实际阻断收敛（2027-01-01）
+
+* **关联提交 (Git Commit)**：`9b1c52d40f08f1ea7517ddde05773dd906dce155`（Short: `9b1c52d`）。实现已推送；本节及 JSON 是随后归档的执行证据，不能把文档提交号当作部署源码。
+* **用户明确授权**：使用现有 `epomail.cyou` / `epomail.bond` 测试，并把更新推送到 `mail.epocanvas.com`。已实际更新生产；完整公开公测仍未签收，端到端加密信未启用。下方早期“生产未改动／执行中”描述的是该阶段历史，以本节为准。
+* **来源与交付**：同 SHA 的三项 push CI 全部成功（Quality 53162241781、Security 53162241741、Secret 53162241886）。[来源](doc/validation/pqc-ci-progress-2027-01-01.json)、[原始 ZIP](doc/validation/pqc-candidate-artifact-2027-01-01.json)及[活动交付](doc/validation/pqc-release-delivery-2027-01-01.json)分开记录。ZIP SHA-256 为 `95ca2664633fd39c1b85f9dec66b98ba8505da825f8040b78993110084c66c25`，tar 为 `e9f8187c08393c401fceacc56ad93f93cfec96a9d230896bb486dccb3e13c16e`；校验 SOURCE_SHA，直接部署 CI 归档，未本机重建。
+
+| 环境 | 实际活动版本与结果 |
+| --- | --- |
+| Staging | Version `7dad8b73-a9a8-45bc-a846-9cd4b7bbb2ac`；Deployment `583a05b4-ebdb-4809-8a24-d63132c4dbfa`；100%。[新候选 API 12 项](doc/validation/pqc-candidate-staging-live-2027-01-01.json)、[浏览器 5 项](doc/validation/pqc-candidate-staging-browser-2027-01-01.json)通过，finally 清理邮件、对象、回执和会话。 |
+| 生产 | [mail.epocanvas.com](https://mail.epocanvas.com)；Version `f911c1c6-ae8e-4217-8494-97f347ae0334`；Deployment `b6dffc6d-aa93-4b3b-91d4-1d346852d6b2`；100%。运行时 SHA/Version 与控制面一致；保留生产 D1/KV、外发关闭与转发关闭，连接观测开关仍 false。 |
+| 备份与迁移 | [生产 D1 导出恢复](doc/validation/pqc-production-backup-2027-01-01.json)：6,386,670 字节，50 表，124 用户 / 125 账号 / 210 邮件 / 2 附件，integrity_check=ok；备份只存仓库外当前用户专属 ACL 目录。以候选原生 v3_33 代码片段在恢复库连续运行两次，再对生产连续运行两次；[原有附件保留、新格式写入未启用](doc/validation/pqc-production-schema-2027-01-01.json)。没有轮换用户加密根密钥。 |
+| 回退点 | 原生产 Version `4e0cdcc2-0e77-4b1f-89f9-f3b594370609`，其源码标签 `45e75d6974fa2a18b64f87a3e355ee4d3f733a89`。新 schema 为兼容旧读端的附加变更；本轮未对真实生产做破坏性数据回滚演练。 |
+| 实际调度 | 新候选[Staging](doc/validation/pqc-candidate-three-crons-2027-01-01.json)和[生产](doc/validation/pqc-production-three-crons-2027-01-01.json)均观察到 16:50 / 16:55 / 17:00 UTC 三次连续事件，版本各自匹配，outcome=ok、异常和维护失败均 0。旧基准的 15:55 / 16:00 / 16:05 和[真实保留清理](doc/validation/pqc-real-retention-2027-01-01.json)单独保留，不冒充新版本夜间自动清理。 |
+| 访问边界 | 生产／Staging 预览域名均关闭并实际回读。全部 Staging HTTP 测试结束后，[删除专用测试 policy/token](doc/validation/pqc-access-revocation-2027-01-01.json)，保留原应用和 3 条原策略；匿名和已撤销凭据均返回 302。 |
+
+#### 已实测功能及不能混算的失败
+
+生产首轮 10 项通过：两个域名的临时普通账号真实密码登录、授权邮箱读取、匿名拒绝、跨域站内信、重复提交去重、附件摘要一致、外发关闭和浏览器会话。所有临时账号、邮件和对象均在 finally 删除；[最终验收](doc/validation/pqc-production-live-2027-01-01.json)与[逐表清理核对](doc/validation/pqc-production-cleanup-2027-01-01.json)保留实际状态。
+
+首轮桌面截图抓在骨架屏阶段，不作完成渲染证据；手机截图已渲染。随后补“邮件主题已实际出现”断言重新验证。其间两轮密码登录收到 Cloudflare HTML 503，其中 Ray 为 `a7330b187e4d159a-SJC`；另一次浏览器表单等待响应超时。这些[第二轮](doc/validation/pqc-production-live-second-2027-01-01.json)、[第三轮](doc/validation/pqc-production-live-third-2027-01-01.json)、[第四轮](doc/validation/pqc-production-live-fourth-2027-01-01.json)保留，不能用成功重试删除。后续[真实 login tail](doc/validation/pqc-production-login-tail-2027-01-01.json)三次 HTTP 200 / outcome=ok，CPU 788–993 ms、wall 2,976–4,357 ms、无异常；此证据不证明先前 503 根因或稳定性问题已关闭，也不满足登录 P95 ≤3s 的正式容量门槛。没有因此降低密码工作因子或绕过认证。
+
+#### 外部邮件：域名可用，供应商凭据实际失败
+
+两个域名的公开 MX 均指向 Cloudflare，Email Routing enabled/ready、catch-all 均指向生产 `epomail`。`admin@epomail.cyou` 有既有外部转发专属规则，测试避开该地址且未修改原路由。仅向本轮新建测试邮箱尝试独立 Resend→MX 的真实投递；两域现存 Resend 凭据均返回 **HTTP 401 / validation_error**，没有获得 provider message ID，不能记为 MX handler、外发或签名回调成功。已经请用户在站点发信设置更新有效密钥，无需在聊天中发送秘密。生产外发保持关闭，站内跨域成功不算公网收发成功。
+
+**当前放量阻断**：有效供应商凭据与真实外部投递/回调；间歇 503 和登录表单超时仍需定位及代表性长稳；历史 12 条凭据的账户侧处置和独立审核；P01 低配真机/最大包 ≥30 次、恢复与人工签收；A2/A3 完整附件生命周期及 E1–E6 端到端产品。71 项的 1/13、9/9、5/38、0/5、0/6 不因生产维护更新自动变成全勾。普通分支 CI 的容量重复步骤实际跳过，三分钟压力验证不冒充发布分支两轮容量或真实云端 30 分钟压力验收。
+
+<a id="pqc-public-beta-progress-20270101"></a>
+
+### PQC 标准库落地、独立互通与公测发布闭环（2027-01-01）
+
+* **关联提交 (Git Commit)**：`9b1c52d40f08f1ea7517ddde05773dd906dce155`（Short: `9b1c52d`）。
+* **专项文档**：[E0 标准库与复现](doc/pqc-e0-validation-2027-01-01.md)。保留下面历史报告、完整 71 项原编号和未完成产品范围；`AGENTS.md` 未修改。
+* **结论**：已把 E0 从“仅清点、无目标 JS 库”推进为正式标准库、独立引擎双向互通和真实浏览器恢复实证；上一候选已实际部署并完成已登入 Staging 验收。**完整公开公测仍 NO-GO；加密信产品未启用。** 新候选生产更新、连续 Cron、凭据撤销和失败边界见顶部实际交付记录。
+
+#### 实现、发现与处置
+
+| 项目 | 本轮完整交付与界限 |
+| --- | --- |
+| E0 实现前提更新 | 当前正式 OpenPGP.js 6.4.0 已支持 30/35，旧清点不能继续代表上游现状。新增隔离固定配置适配器，精确版本与完整性锁定，不导入生产主站/Worker。 |
+| 标准配置与恢复 | v6 证书、算法 30/35、双收件人 v6 PKESK、v2 SEIPD/AES-256-GCM、无压缩和二进制签名。保护备份为 Argon2id+AEAD，先重导入并核对完整指纹，完整验签后才返回字节；异常不降级。 |
+| 独立互通 | Bouncy Castle 1.87 独立生成证书；JS→Java、Java→JS 各 128 KiB，两端均验证双方恢复解密、复合签名与字节一致。参考端 JAR 固定 SHA-256，临时私钥/口令/消息/类文件 finally 物理删除。 |
+| 官方样例与浏览器 | RFC 9980 A.3.2/A.3.4 公开证书和签名离线通过；其套件偏好不合产品配置时不放宽 GCM。真实 Chromium 专用 Web Worker 完成生成、恢复、跨运行时双向 4 KiB/128 KiB 和锁定。不是手机预算或完整 E 产品。 |
+| Staging Access 边界 | Wrangler 默认启用了版本预览域名，该域名可能不受主域的 Access 策略覆盖。已实际关闭并回读 `previews_enabled=false`；代码配置显式 false，门禁拒绝缺省/true/字符串 false。 |
+| 收件副本与测试清理 | 原临时脚本仅按 outbound_task_id 删除发件副本，漏掉回执关联的自收件副本；并把异步删除误当同步。正式脚本改为并集定位，经应用永久删除与真实 outbox 维护后验证 KV 404；补独立 SQLite 回归，保留失败证据。 |
+| 浏览器测试基础设施 | 空闲代理 socket 在 HTTP/CONNECT 前重置可导致进程退出。仅处理 ECONNRESET/EPIPE，未知 socket 错误仍失败；新回归同时确认拒绝其他来源及后续本地请求可用，未删除跨来源断言。 |
+
+#### 验证结果与失败保留
+
+| 核验 | 实绩 |
+| --- | --- |
+| 本轮根 Node | **438/438**，97.62s，无跳过。第一次 434/436：Windows 默认选中不可用 WSL Bash / BSD tar；第二次 436/437：Windows PowerShell 继承 PS7 模块路径导致 Get-Acl 不可载入。仅在测试进程指定 Git 工具路径和 Windows PowerShell 原生模块路径后完整通过；未放宽 NTFS ACL 断言。 |
+| E0 功能 | 12/12；独立参考端三项、真实浏览器五项通过。原参考端开发期必须在流关闭后读取验签结果，已修正；没有把只读到明文当作验签成功。 |
+| 本地全真栈 | 冒烟 **27/27**、主邮箱浏览器 **80/80**，均确认清理。浏览器首轮 ECONNRESET 退出 1；修复代理空闲连接处理后重跑通过。 |
+| 构建 | 真实部署 build 钩子：登录 12.51s、Vue 25.62s，前端零构建错误/警告；Worker dry-run 6,301.91 KiB / gzip 1,338.61 KiB。Wrangler 提示未指定多环境目标，未实际上传生产。 |
+| i18n / 依赖 / 秘密 | 六语言四项通过，登录 11 个旧词条提示保留；新根依赖审计无已知漏洞；固定 Gitleaks 增量与暂存文件检查 0 命中。既有历史 12 条的账户侧退休证明仍缺，增量零不替代它。 |
+| Staging 基准功能 | [真实 API](doc/validation/pqc-live-complete-2027-01-01.json) 12 项通过；两次运维初始化合计 50.567s，单次专用维护预算 120s，普通请求保持 30s。首次脚本对维护请求一律 30s 导致超时，另存原失败，不把迁移耗时作为用户性能通过。 |
+| Staging 浏览器与 T04 | [真实浏览器](doc/validation/pqc-live-browser-2027-01-01.json) 5 项通过；TLS 1.3 / X25519MLKEM768，响应 observedAt 与界面 datetime 完全一致；1440/390 布局无横向溢出、无未捕获应用错误，测试会话撤销后返回 401。 |
+| 实际调度 | 初始化未完成期间首个 Cron 异常；完成迁移后 15:35 UTC 真实 Cron outcome=ok、异常和维护失败均 0。三次连续事件与 16:00 保留清理监测执行中，不与受保护 HTTP 手动维护混算。 |
+
+#### 已交付云端基准与本轮候选
+
+基准源码 `3b0d3518606b69228f51675d6c21457b916109ab` 的三项最新 push CI 均成功，来源证据已更新。GitHub 外层 ZIP SHA-256 为 `e4a07d5ff13055922485a1cfaf8d6b71b9d0e63da902d9a0f0e5734808719db9`，正式 tar 归档为 `11b37fa9cc99c6fca82f9388fad1704f6905272d94744d184391b9cbf801f8c7`；校验 SOURCE_SHA 后直接发布归档字节，未本机重建冒充 CI 制品。
+
+该基准当前 Staging Version 为 `1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1`，Deployment 为 `41e2620c-464e-4f36-bb95-e330bac7d4b5`，100% 流量且 `/api/version` 一致。生产仍为原 Version `4e0cdcc2-0e77-4b1f-89f9-f3b594370609`，未改动生产秘密或数据。
+
+本轮实现候选 `9b1c52d40f08f1ea7517ddde05773dd906dce155` 将独立执行同 SHA push CI、候选制品核验、发布与活动版本回读；未完成前不将基准结果冒充新候选签收。
+
+#### 完整范围与阻断
+
+当前 71 项仍保留：工单 **1/13**、本地核验 **9/9**、验收用例 **5/38**（新增 T04）、放行 **0/5**、上线签收 **0/6**。E0 不因算法和互通可行就自动打勾：P01 的低配真机/最大包 ≥30 次、正式供应链与许可评审、Worker 公钥验证及完整 E01/E02 仍未齐。A2/A3 的新写/复制/回填/轮换/全代次清理、E1–E6 的真实产品、恢复签收、历史凭据账户侧处置、真实外部 MX/外发/回执与人工无障碍签收均保留。没有新增生产开放承诺或伪造批准记录。
 
 <a id="pqc-audit-20270101"></a>
 
@@ -6,7 +95,7 @@
 
 **本輪狀態：測試與發布驗證執行中；完整 PQC／生產放行仍為 NO-GO。** 本節是 12/31 報告的後續實績，不能把舊報告中的「待發布」或 PR 綠燈解讀為本輪交付完成。完整 CHECKLIST 的未勾選項保留原意。
 
-- **關聯提交**：本輪完成後記錄實作及報告提交。被測起點：`4f4e8891c24e7b55d56c274bd5945d45a869b79d`（Short: `4f4e889`）及兩個既有 Windows 製品打包修改。
+- **關聯提交**：實作與候選提交 `3b0d3518606b69228f51675d6c21457b916109ab`（Short: `3b0d351`）。被測起點：`4f4e8891c24e7b55d56c274bd5945d45a869b79d`（Short: `4f4e889`）及兩個既有 Windows 製品打包修改。
 - **使用者授權**：審計後修正、完整測試、推送 GitHub／Cloudflare、實網驗證；隨後明確要求重新生成已清理測試環境及憑據，並補充 Access 專用授權。未修改 `AGENTS.md`。
 - **驗證邊界**：標準實作整合、既有 API／UI 功能、授權、初始化／遷移、製品追溯與部署。沒有執行密碼破譯、演算法弱點挖掘或安全難度評估。T 只說明客戶端到 Cloudflare 邊緣；A1 是伺服器可讀的附件保護相容讀端；E 才是尚未交付的端到端加密信。
 - **環境**：Windows、Node 24.14.0、pnpm 10.34.5、Wrangler 4.90.0、Vitest 3.2.7、專案鎖定 Playwright 1.63.0。使用獨立安裝的測試瀏覽器，不操作使用者的瀏覽器設定或擴大本地測試網路範圍。
@@ -55,7 +144,7 @@
 - **憑據**：隨機生成 jwt_secret、init_secret、totp_enc_key、oauth_client_enc_key、email_enc_key、admin_initial_password、scheduled_secret；Cloudflare 回執 7/7 注入成功。僅保存於本機使用者專屬 ACL 目錄，未寫入 TOML／Git。舊 Staging 的 storage_enc_key／resend_webhook_secret 仍存在，沒有宣稱本輪已輪換所有提供者憑據。舊 Staging 密鑰已依重建要求更換，保留舊庫不等於已驗證舊加密資料可恢復。
 - **Access**：保留既有應用與策略。新增測試 token 有 24h 最長有效期，僅此 Staging；發布後完成測試及撤銷結果另記。授權資訊、Cookie、會話和完整重定向 query 均不寫入證據。
 - **生產基準**：活動 Version 4e0cdcc2-0e77-4b1f-89f9-f3b594370609，Deployment c038defa-7278-4bda-bebf-59ae141d137e。本輪不在 G-T／G-A／G-E／G-P 未齊時將新功能推至生產。
-- **發布實績**：待凍結 SHA、三項同 SHA push CI、製品 SHA-256、Staging Version／Deployment、冷啟與實網功能結果補齊。此欄未完成前不得稱已交付。
+- **發布實績（執行中）**：候選 SHA `3b0d3518606b69228f51675d6c21457b916109ab` 已 HTTPS push，遠端 refs 核對一致。本機 SSH ProxyCommand 先因 PowerShell 不支援 exec 失敗，未改全域設定，改用已有 HTTPS Git 憑據成功。該新增範圍 Gitleaks 0 命中；三項 push 運行為 [Quality Gates](https://github.com/shijianus/epomail/actions/runs/53146683109)、[Security Audit](https://github.com/shijianus/epomail/actions/runs/53146683195)、[Offline Secret Scanning Gate](https://github.com/shijianus/epomail/actions/runs/53146683080)。後兩項中的秘密門禁已成功，完整結果與 Staging 實績待補；此欄未完成前不得稱已交付。
 
 #### 4. 本輪執行 CHECKLIST
 
@@ -69,7 +158,7 @@
 - [x] i18n／登入／正式建置／本機冒煙／隱私／三版本回讀通過。
 - [x] 根 Node、Worker、全部瀏覽器及壓測重跑完整結束。
 - [x] 明確記錄失敗輪次、測試清理與實際局限。
-- [ ] 程式提交、GitHub push 後核對完整遠端 SHA。
+- [x] 程式提交、GitHub push 後核對完整遠端 SHA。
 - [ ] 三項最新同 SHA push CI 成功，核對候選歸檔來源與摘要。
 - [ ] Cloudflare 發布實際候選，回讀 100% 活動 Version／Deployment。
 - [ ] 真實 HTTPS 初始化、登入、郵件／附件與連線觀測驗證。

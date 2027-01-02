@@ -16,10 +16,12 @@
     "test:fullstack": "node tests/fullstack-smoke.mjs",
     "test:fullstack:browser": "node tests/fullstack-browser-e2e.mjs",
     "test:pqc": "node --test tests/pqc-profile.test.mjs",
-    "test:pqc:browser": "node tests/pqc-profile-browser.mjs"
+    "test:pqc:browser": "node tests/pqc-profile-browser.mjs",
+    "test:pqc:worker": "node tests/pqc-profile-workerd.mjs"
   },
   "devDependencies": {
     "openpgp": "6.4.0",
-    "playwright": "^1.63.0"
+    "playwright": "^1.63.0",
+    "wabt": "1.0.39"
   }
 }

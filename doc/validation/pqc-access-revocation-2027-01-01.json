@@ -1,0 +1,18 @@
+{
+  "observedAt": "2027-01-01T16:49:16.235Z",
+  "testPolicyDeleted": true,
+  "testServiceTokenDeleted": true,
+  "preexistingApplicationPreserved": true,
+  "preexistingPoliciesPreserved": 3,
+  "postRevocationChecks": [
+    {
+      "previousTestCredentials": false,
+      "httpStatus": 302
+    },
+    {
+      "previousTestCredentials": true,
+      "httpStatus": 302
+    }
+  ],
+  "passed": true
+}

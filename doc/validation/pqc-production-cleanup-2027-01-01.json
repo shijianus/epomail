@@ -1,0 +1,154 @@
+{
+  "observedAt": "2027-01-01T17:16:20.370Z",
+  "scope": "post-production-fixture-D1-cleanup",
+  "fixtureUserIds": [
+    998213,
+    998214,
+    998215,
+    998216,
+    998217,
+    998218,
+    998219,
+    998220,
+    998221,
+    998222,
+    998223,
+    998224
+  ],
+  "tables": [
+    {
+      "table": "email",
+      "residualRows": 0
+    },
+    {
+      "table": "star",
+      "residualRows": 0
+    },
+    {
+      "table": "attachments",
+      "residualRows": 0
+    },
+    {
+      "table": "user",
+      "residualRows": 0
+    },
+    {
+      "table": "account",
+      "residualRows": 0
+    },
+    {
+      "table": "role",
+      "residualRows": 0
+    },
+    {
+      "table": "reg_key",
+      "residualRows": 0
+    },
+    {
+      "table": "oauth",
+      "residualRows": 0
+    },
+    {
+      "table": "oauth_grant",
+      "residualRows": 0
+    },
+    {
+      "table": "audit_log",
+      "residualRows": 0
+    },
+    {
+      "table": "notification_outbox",
+      "residualRows": 0
+    },
+    {
+      "table": "audit_appeal",
+      "residualRows": 0
+    },
+    {
+      "table": "object_deletion_queue",
+      "residualRows": 0
+    },
+    {
+      "table": "oauth_bind_claim",
+      "residualRows": 0
+    },
+    {
+      "table": "oauth_identity_audit",
+      "residualRows": 0
+    },
+    {
+      "table": "one_time_exchange_code",
+      "residualRows": 0
+    },
+    {
+      "table": "legal_acceptance",
+      "residualRows": 0
+    },
+    {
+      "table": "ai_request_budget",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_receive_claim",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_outbound_task",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_forward_task",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_send_quota_reservation",
+      "residualRows": 0
+    },
+    {
+      "table": "notice_delivery_receipt",
+      "residualRows": 0
+    },
+    {
+      "table": "auth_security_operation",
+      "residualRows": 0
+    },
+    {
+      "table": "auth_totp_replay",
+      "residualRows": 0
+    },
+    {
+      "table": "user_session",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_forward_policy",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_welcome_receipt",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_global_receipt",
+      "residualRows": 0
+    },
+    {
+      "table": "mail_global_audience",
+      "residualRows": 0
+    },
+    {
+      "table": "session_revocation",
+      "residualRows": 0
+    },
+    {
+      "table": "session_capacity",
+      "residualRows": 0
+    },
+    {
+      "table": "attachment_object",
+      "residualRows": 0
+    }
+  ],
+  "remaining": 0,
+  "passed": true
+}

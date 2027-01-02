@@ -87,6 +87,26 @@ test('real packer produces identical bytes across checkouts, file modes, clock a
   assert.equal(hashes[0], hashes[1]);
 }));
 
+test('candidate preserves only the accelerator bytes pinned by its tracked source', () => withFixture(({ tmp, repo }) => {
+  const wasm = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
+  write(path.join(repo, 'mail-worker/src/utils/pbkdf2-sha256.wasm'), wasm);
+  git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'accelerator fixture');
+  const sha = git(repo, 'rev-parse', 'HEAD');
+  const raw = path.join(tmp, 'wasm-output'), dest = path.join(tmp, 'wasm-result');
+  build(repo, raw);
+  const name = 'a'.repeat(40) + '-pbkdf2-sha256.wasm';
+  write(path.join(raw, name), wasm);
+  const run = pack(repo, raw, dest, sha);
+  assert.equal(run.status, 0, run.stderr);
+  const actual = execFileSync('tar', ['-xOzf', 'epomail-candidate.tar.gz', './bundle/' + name], { cwd: dest });
+  assert.deepEqual(actual, wasm);
+  write(path.join(raw, name), Buffer.from([0, 97, 115, 109, 1, 0, 0, 1]));
+  assertRejected(pack(repo, raw, path.join(tmp, 'wrong-wasm'), sha), /differs from its tracked source/);
+  write(path.join(raw, name), wasm);
+  write(path.join(raw, 'b'.repeat(40) + '-pbkdf2-sha256.wasm'), wasm);
+  assertRejected(pack(repo, raw, path.join(tmp, 'duplicate-wasm'), sha), /duplicate Worker accelerator/);
+}));
+
 test('candidate rejects extra assets, unexpected Worker outputs, symlinks and an incorrect SHA before publishing', () => withFixture(({ tmp, repo, sha }) => {
   const raw = path.join(tmp, 'raw'), dest = path.join(tmp, 'candidate'), dist = path.join(repo, 'mail-worker/dist');
   build(repo, raw);

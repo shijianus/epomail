@@ -1,0 +1,10 @@
+{
+  "observedAt": "2027-01-01T16:41:58.480Z",
+  "sourceSha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+  "qualityRun": 53162241781,
+  "id": 18410853284,
+  "size": 7228728,
+  "digest": "sha256:95ca2664633fd39c1b85f9dec66b98ba8505da825f8040b78993110084c66c25",
+  "downloadedSha256": "95ca2664633fd39c1b85f9dec66b98ba8505da825f8040b78993110084c66c25",
+  "verified": true
+}

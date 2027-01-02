@@ -1,0 +1,40 @@
+{
+  "schema": "epomail.pqc.cron.v1",
+  "startedAt": "2027-01-01T15:53:38.811Z",
+  "expectedVersion": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+  "worker": "epomail-staging",
+  "events": [
+    {
+      "timestamp": 1798818908041,
+      "cron": "*/5 * * * *",
+      "scheduledTime": 1798818907000,
+      "outcome": "ok",
+      "scriptVersion": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+      "exceptionCount": 0,
+      "maintenanceFailures": 0
+    },
+    {
+      "timestamp": 1798819208059,
+      "cron": "*/5 * * * *",
+      "scheduledTime": 1798819207000,
+      "outcome": "ok",
+      "scriptVersion": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+      "exceptionCount": 0,
+      "maintenanceFailures": 0
+    },
+    {
+      "timestamp": 1798819508039,
+      "cron": "*/5 * * * *",
+      "scheduledTime": 1798819507000,
+      "outcome": "ok",
+      "scriptVersion": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+      "exceptionCount": 0,
+      "maintenanceFailures": 0
+    }
+  ],
+  "nightlyRetentionObserved": false,
+  "retentionTickObserved": true,
+  "passed": true,
+  "finishedAt": "2027-01-01T16:05:15.539Z",
+  "tailProcessStopped": true
+}

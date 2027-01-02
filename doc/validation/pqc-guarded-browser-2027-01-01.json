@@ -1,0 +1,48 @@
+{
+  "schema": "epomail.pqc.live-browser.v1",
+  "observedAt": "2027-01-01T15:59:14.485Z",
+  "origin": "https://epomail-staging.epocanvas.workers.dev",
+  "sourceSha": "3b0d3518606b69228f51675d6c21457b916109ab",
+  "versionId": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+  "checks": [
+    {
+      "id": "REAL-BROWSER-LOGIN",
+      "status": "PASS"
+    },
+    {
+      "id": "T04-REAL-SAME-REQUEST-UI",
+      "status": "PASS",
+      "requestStartedAt": "2027-01-01T15:59:29.308Z",
+      "receivedAt": "2027-01-01T15:59:30.224Z",
+      "observation": {
+        "scope": "client_edge",
+        "state": "hybrid",
+        "tlsVersion": "TLS 1.3",
+        "group": "X25519MLKEM768",
+        "observedAt": "2027-01-01T15:59:29.550Z"
+      },
+      "renderedTime": "2027-01-01T15:59:29.550Z",
+      "cfRay": "a732bb41ab59042c-SJC",
+      "cacheControl": "private, no-store"
+    },
+    {
+      "id": "REAL-LAYOUT-1440",
+      "status": "PASS",
+      "screenshot": "doc/validation/pqc-guarded-browser-2027-01-01-1440.png"
+    },
+    {
+      "id": "REAL-LAYOUT-390",
+      "status": "PASS",
+      "screenshot": "doc/validation/pqc-guarded-browser-2027-01-01-390.png"
+    },
+    {
+      "id": "NO-UNCAUGHT-BROWSER-ERRORS",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "sessionRevoked": true,
+    "browserClosed": true
+  },
+  "passed": true
+}

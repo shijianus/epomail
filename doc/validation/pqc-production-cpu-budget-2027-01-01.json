@@ -1,0 +1,13 @@
+{
+  "observedAt": "2027-01-01T17:03:22.499Z",
+  "requestedCpuMs": 30000,
+  "httpStatus": 400,
+  "success": false,
+  "errors": [
+    {
+      "code": 100328,
+      "message": "CPU limits are not supported for the Free plan. Switch to a paid plan at https://dash.cloudflare.com/0a1276d9d2f920936dc2f3eda8c126f8/workers/plans to set CPU limits."
+    }
+  ],
+  "billingPlanNotChanged": true
+}

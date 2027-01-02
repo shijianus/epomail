@@ -1,0 +1,10 @@
+{
+  "observedAt": "2027-01-01T17:21:54.069Z",
+  "endpoint": "https://mail.epocanvas.com/api/webhooks",
+  "provider": "resend",
+  "webhookId": "3801564e-cf45-4d69-893e-f627593bf403",
+  "created": false,
+  "updatedExistingEndpoint": true,
+  "existingOtherWebhooksPreserved": 0,
+  "signingSecretProtectedOutsideGit": true
+}

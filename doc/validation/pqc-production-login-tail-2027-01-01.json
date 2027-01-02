@@ -1,0 +1,37 @@
+{
+  "startedAt": "2027-01-01T16:56:21.857Z",
+  "finishedAt": "2027-01-01T16:57:55.959Z",
+  "events": [
+    {
+      "observedAt": "2027-01-01T16:57:10.840Z",
+      "path": "/api/login",
+      "outcome": "ok",
+      "scriptVersion": "f911c1c6-ae8e-4217-8494-97f347ae0334",
+      "exceptions": [],
+      "cpuTime": 875,
+      "wallTime": 4357,
+      "status": 200
+    },
+    {
+      "observedAt": "2027-01-01T16:57:15.676Z",
+      "path": "/api/login",
+      "outcome": "ok",
+      "scriptVersion": "f911c1c6-ae8e-4217-8494-97f347ae0334",
+      "exceptions": [],
+      "cpuTime": 788,
+      "wallTime": 4023,
+      "status": 200
+    },
+    {
+      "observedAt": "2027-01-01T16:57:42.923Z",
+      "path": "/api/login",
+      "outcome": "ok",
+      "scriptVersion": "f911c1c6-ae8e-4217-8494-97f347ae0334",
+      "exceptions": [],
+      "cpuTime": 993,
+      "wallTime": 2976,
+      "status": 200
+    }
+  ],
+  "tailStopped": true
+}

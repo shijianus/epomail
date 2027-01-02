@@ -52,4 +52,4 @@ node tests/pqc-profile-reference.mjs C:\absolute\outside-checkout\pqc-reference
 
 Staging 的版本预览域名原为开启，可能未覆盖主域名的 Access 策略。本轮实际关闭并回读 `previews_enabled=false`，在生产/预发布配置显式写入 `preview_urls=false`；Staging 配置检查拒绝缺省、true 或字符串 false。未修改 Access 原有应用或用户策略。
 
-仍需完成 A2/A3 的普通附件全生命周期、E1–E6 的端到端产品、真实外部 MX/发信/回执、历史凭据账户侧处置、真机预算、恢复演练及人工签收。生产部署和公开放量仍由相应门禁阻断。
+仍需完成 A2/A3 的普通附件全生命周期、E1–E6 的端到端产品、真实外部 MX/发信/回执、历史凭据账户侧处置、真机预算、恢复演练及人工签收。用户明确授权后，已将同 SHA CI 原始制品实际部署生产；具体版本、双域验收、503/供应商 401 与回退点见[最终交付记录](../REPORTS.md#pqc-production-delivery-20270101)。公开公测放量仍受相应门禁阻断，不能将维护部署记为完整 E 产品签收。

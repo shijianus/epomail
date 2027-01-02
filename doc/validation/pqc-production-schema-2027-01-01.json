@@ -1,0 +1,21 @@
+{
+  "observedAt": "2027-01-01T16:45:59.873Z",
+  "sourceSha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+  "migration": "dbInit.v3_33DB (exact source fragment)",
+  "fragmentSha256": "2abd802f02009dcfa16a11627ec0571a63e76c8ff0740d5766f7cca175eb57fc",
+  "scope": "additive legacy-compatible attachment schema only",
+  "local": {
+    "restoredProductionSnapshot": true,
+    "idempotentInvocations": 2,
+    "attachmentsUnchanged": true,
+    "integrity": "ok"
+  },
+  "remote": {
+    "applied": true,
+    "idempotentInvocations": 2,
+    "legacyAttachmentsBefore": 2,
+    "attachmentsAfter": 2,
+    "attachmentObjectRows": 0,
+    "protectedWritesEnabled": false
+  }
+}

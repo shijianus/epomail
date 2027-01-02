@@ -109,8 +109,18 @@ function staticInputs() {
 verifyCheckout();
 if (existsSync(dest)) throw new Error('Choose a new candidate output directory');
 const rawFiles = regularTree(worker);
-if (!rawFiles.includes('index.js') || !rawFiles.includes('index.js.map') || rawFiles.some(file => !['index.js', 'index.js.map', 'README.md'].includes(file))) {
+const isBundledWasm = file => /^[0-9a-f]{40}-pbkdf2-sha256\.wasm$/.test(file);
+if (!rawFiles.includes('index.js') || !rawFiles.includes('index.js.map') || rawFiles.some(file => !['index.js', 'index.js.map', 'README.md'].includes(file) && !isBundledWasm(file))) {
   throw new Error('Unexpected Wrangler outputs');
+}
+const wasmModules = rawFiles.filter(isBundledWasm);
+if (wasmModules.length > 1) throw new Error('Unexpected duplicate Worker accelerator');
+for (const file of wasmModules) {
+  const sourceWasm = path.join(root, 'mail-worker/src/utils/pbkdf2-sha256.wasm');
+  if (!existsSync(sourceWasm) || !git('ls-files', '--', 'mail-worker/src/utils/pbkdf2-sha256.wasm').trim()
+      || !readFileSync(sourceWasm).equals(readFileSync(path.join(worker, file)))) {
+    throw new Error('Worker accelerator differs from its tracked source');
+  }
 }
 const allStatic = regularTree(dist);
 const { expected, manifests } = staticInputs();
@@ -124,6 +134,7 @@ try {
   mkdirSync(path.join(stage, 'bundle'), { recursive: true });
   mkdirSync(publish);
   copyFileSync(path.join(worker, 'index.js'), path.join(stage, 'bundle/index.js'));
+  for (const file of wasmModules) copyFileSync(path.join(worker, file), path.join(stage, 'bundle', file));
   writeFileSync(path.join(stage, 'bundle/index.js.map'), canonicalMap(path.join(worker, 'index.js.map')));
   writeFileSync(path.join(stage, 'wrangler.toml'), candidateConfig(readFileSync(path.join(root, 'mail-worker/wrangler.toml'), 'utf8')));
   writeFileSync(path.join(stage, 'SOURCE_SHA'), expectedSha + '\n');

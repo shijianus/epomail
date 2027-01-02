@@ -1,0 +1,12 @@
+{
+  "schema": "epomail.transport.real-retention.v1",
+  "startedAt": "2027-01-01T15:54:54.966Z",
+  "versionId": "1f6d1902-bbeb-47c1-8daf-5f69f6dc65b1",
+  "cleanup": {
+    "counterPhysicallyAbsent": true
+  },
+  "syntheticCounter": true,
+  "insertedAt": "2027-01-01T15:54:56.651Z",
+  "removedAt": "2027-01-01T16:00:22.199Z",
+  "passed": true
+}

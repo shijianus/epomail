@@ -1,0 +1,114 @@
+{
+  "schema": "epomail.pqc.progress-attempts.v1",
+  "implementationSha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+  "scope": "meaningful-failed-verification-and-recovery",
+  "attempts": [
+    {
+      "id": "ROOT-1",
+      "status": "FAIL",
+      "passed": 434,
+      "total": 436,
+      "reason": "Default Windows tool selection used WSL Bash without an installed shell and non-GNU tar",
+      "resolution": "Use the existing Git for Windows tools for this test process; preserve all assertions"
+    },
+    {
+      "id": "ROOT-2",
+      "status": "FAIL",
+      "passed": 436,
+      "total": 437,
+      "reason": "Windows PowerShell inherited a PowerShell 7 module path and could not load Get-Acl",
+      "resolution": "Use the Windows PowerShell native module directory in this test process; preserve the private DACL check"
+    },
+    {
+      "id": "ROOT-FINAL",
+      "status": "PASS",
+      "passed": 438,
+      "total": 438,
+      "skipped": 0,
+      "elapsedMs": 97623.6635
+    },
+    {
+      "id": "LOCAL-BROWSER-1",
+      "status": "FAIL",
+      "reason": "Unhandled ECONNRESET on an idle browser proxy socket",
+      "resolution": "Handle expected transport teardown only; unknown socket errors fail and off-origin requests remain denied"
+    },
+    {
+      "id": "LOCAL-BROWSER-RETRY",
+      "status": "PASS",
+      "passed": 80,
+      "total": 80,
+      "cleanupComplete": true
+    },
+    {
+      "id": "STAGING-INIT-FIRST-REQUEST",
+      "status": "FAIL",
+      "reason": "The original all-purpose 30-second request deadline expired during operator schema maintenance",
+      "resolution": "Measure maintenance explicitly with a separate 120-second deadline; ordinary API deadlines remain 30 seconds; no user-latency claim"
+    },
+    {
+      "id": "STAGING-FIXTURE-CLEANUP-FIRST-REQUEST",
+      "status": "FAIL",
+      "reason": "The temporary test omitted the receipt-owned recipient copy and expected deletion before the durable outbox ran",
+      "resolution": "Locate both copies by operation receipt; perform application deletion and scheduled outbox processing; verify physical object absence",
+      "earlierFixtureRecovered": true
+    },
+    {
+      "id": "STAGING-COMPLETE-RETRY",
+      "status": "PASS",
+      "passed": 12,
+      "total": 12,
+      "evidence": "pqc-live-complete-2027-01-01.json",
+      "cleanupComplete": true
+    },
+    {
+      "id": "STAGING-CRON-FIRST-EVENT",
+      "status": "FAIL",
+      "scheduledTime": 1798817407000,
+      "outcome": "exception",
+      "exceptionCount": 1,
+      "maintenanceFailures": 1,
+      "note": "Observed while the initialization chain had not completed; no exact failed task was retained"
+    },
+    {
+      "id": "STAGING-CRON-AFTER-INIT",
+      "status": "PASS",
+      "scheduledTime": 1798817707000,
+      "outcome": "ok",
+      "exceptionCount": 0,
+      "maintenanceFailures": 0,
+      "evidence": "pqc-cron-2027-01-01.json"
+    },
+    {
+      "id": "CI-ARTIFACT-DOWNLOAD-FIRST",
+      "status": "FAIL",
+      "reason": "55-second transfer timeout",
+      "resolution": "Redownload exact same CI artifact; Node and curl copies independently matched GitHub SHA-256; no substitute build"
+    },
+    {
+      "id": "PRODUCTION-REPEAT-LOGIN-503",
+      "status": "OPEN",
+      "reason": "Two HTML HTTP 503 responses; later three tail events succeeded but do not close the earlier failures",
+      "evidence": [
+        "pqc-production-live-second-2027-01-01.json",
+        "pqc-production-live-third-2027-01-01.json",
+        "pqc-production-login-tail-2027-01-01.json"
+      ]
+    },
+    {
+      "id": "PRODUCTION-BROWSER-FORM-WAIT",
+      "status": "OPEN",
+      "reason": "Repeat browser login waited for a response and timed out; authenticated mailbox rendering checked separately with a legitimately issued API session",
+      "evidence": "pqc-production-live-fourth-2027-01-01.json"
+    },
+    {
+      "id": "REAL-RESEND-MX",
+      "status": "BLOCKED",
+      "reason": "Both existing domain credentials rejected HTTP 401; no external acceptance claim"
+    }
+  ],
+  "excluded": "Transient command/path lookups and iterative compilation diagnostics are not product acceptance results",
+  "productionPromoted": false,
+  "productionUpdated": true,
+  "publicBetaPromoted": false
+}

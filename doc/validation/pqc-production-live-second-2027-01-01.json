@@ -1,0 +1,33 @@
+{
+  "observedAt": "2027-01-01T16:52:09.261Z",
+  "sourceSha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+  "origin": "https://mail.epocanvas.com",
+  "versionId": "f911c1c6-ae8e-4217-8494-97f347ae0334",
+  "checks": [
+    {
+      "id": "EXACT-ACTIVE-CI-CANDIDATE",
+      "status": "PASS"
+    },
+    {
+      "id": "PRODUCTION-RESOURCES-AND-OUTBOUND-POLICY",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "fixtureUserIds": [
+      998215,
+      998216
+    ],
+    "fixtureUsersPhysicallyDeleted": 2,
+    "testMailAndObjectLocatorsDeleted": true,
+    "sessionsRevoked": true,
+    "browserClosed": true
+  },
+  "scope": "authorized-production-update-verification; not a public-beta signoff",
+  "deploymentId": "b6dffc6d-aa93-4b3b-91d4-1d346852d6b2",
+  "failure": {
+    "name": "AssertionError",
+    "message": "HTTP contract\n\n503 !== 200\n"
+  },
+  "passed": false
+}

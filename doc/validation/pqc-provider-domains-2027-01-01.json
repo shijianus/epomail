@@ -1,0 +1,61 @@
+{
+  "observedAt": "2027-01-01T17:18:20.713Z",
+  "domains": [
+    {
+      "name": "epomail.cyou",
+      "status": "verified",
+      "capabilities": {
+        "sending": "enabled",
+        "receiving": "disabled"
+      },
+      "records": [
+        {
+          "type": "TXT",
+          "name": "resend._domainkey",
+          "status": "verified"
+        },
+        {
+          "type": "MX",
+          "name": "send",
+          "status": "verified"
+        },
+        {
+          "type": "TXT",
+          "name": "send",
+          "status": "verified"
+        },
+        {
+          "type": "CNAME",
+          "name": "rsend",
+          "status": "verified"
+        }
+      ]
+    },
+    {
+      "name": "epomail.bond",
+      "status": "verified",
+      "capabilities": {
+        "sending": "enabled",
+        "receiving": "disabled"
+      },
+      "records": [
+        {
+          "type": "TXT",
+          "name": "resend._domainkey",
+          "status": "verified"
+        },
+        {
+          "type": "MX",
+          "name": "send",
+          "status": "verified"
+        },
+        {
+          "type": "TXT",
+          "name": "send",
+          "status": "verified"
+        }
+      ]
+    }
+  ],
+  "allVerified": true
+}

@@ -1,0 +1,36 @@
+{
+  "schema": "epomail.pqc.supply-chain-metadata.v1",
+  "observedAt": "2027-01-01T16:06:05.733Z",
+  "sourceSha": "9b1c52d40f08f1ea7517ddde05773dd906dce155",
+  "dependency": {
+    "name": "openpgp",
+    "version": "6.4.0",
+    "license": "LGPL-3.0+",
+    "engines": {
+      "node": ">= 18.0.0",
+      "typescript": ">= 5.0.0"
+    },
+    "runtimeDependencies": {
+      "eckey-utils": "^0.7.14"
+    },
+    "npmIntegrity": "sha512-QbokX1qx+g1ix+pxksSNIXnSQFkADeAA2LsbZ9xvfRn6N3Zryud/GU3G4TUCkaKSzV3sMXgyao+s5qfur3AoNw=="
+  },
+  "modules": [
+    {
+      "file": "dist/openpgp.min.mjs",
+      "bytes": 419591,
+      "gzipBytes": 137503,
+      "sha256": "288168bf5526c176b330f88399b5854026440910da08b28f64ca5535316a75b1"
+    },
+    {
+      "file": "dist/node/openpgp.mjs",
+      "bytes": 1268877,
+      "gzipBytes": 298745,
+      "sha256": "b0871b12b57970c3c7125f1958839366479adf59d0ceeada0fd845d13c58e8bf"
+    }
+  ],
+  "scope": "development-only-E0",
+  "productionIntegration": false,
+  "independentSupplyChainApproval": "NOT_OBTAINED",
+  "mobileBudgetApproval": "NOT_OBTAINED"
+}

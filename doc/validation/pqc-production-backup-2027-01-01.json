@@ -1,0 +1,19 @@
+{
+  "observedAt": "2027-01-01T16:42:02.395Z",
+  "scope": "production-pre-update-D1-snapshot-local-restore",
+  "bytes": 6386670,
+  "sha256": "2be61ed9c723df7d0ffe94b0b6c632d2733456f9c20c006a6117f99a158b778f",
+  "integrity": {
+    "integrity_check": "ok"
+  },
+  "tables": 50,
+  "counts": {
+    "user": 124,
+    "account": 125,
+    "email": 210,
+    "attachments": 2,
+    "role": 6
+  },
+  "restore": "PASS",
+  "privateBackupOutsideGit": true
+}
