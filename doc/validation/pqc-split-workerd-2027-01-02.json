@@ -1,0 +1,33 @@
+{
+  "schema": "epomail.pqc.e0-workerd.v1",
+  "observedAt": "2027-01-02T06:04:38.572Z",
+  "profile": "epm-openpgp-pq-v1",
+  "scope": "isolated-public-verification-only",
+  "checks": [
+    {
+      "id": "NODE-TO-WORKER-COMPOSITE-CHALLENGE",
+      "status": "PASS"
+    },
+    {
+      "id": "WORKER-REJECTS-ALTERED-CHALLENGE",
+      "status": "PASS"
+    },
+    {
+      "id": "WORKER-REJECTS-WRONG-FINGERPRINT",
+      "status": "PASS"
+    }
+  ],
+  "cleanup": {
+    "privateHandleLocked": true,
+    "backupBufferCleared": true,
+    "runtimeDisposed": true,
+    "persistentStorageUsed": false
+  },
+  "productionEnabled": false,
+  "bundle": {
+    "bytes": 581932,
+    "gzipBytes": 159351,
+    "productionWorkerDelta": 0
+  },
+  "passed": true
+}

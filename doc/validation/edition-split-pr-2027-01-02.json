@@ -1,0 +1,10 @@
+{
+  "observedAt": "2027-01-02T06:19:18.058Z",
+  "number": 6,
+  "state": "closed",
+  "merged": false,
+  "closedAt": "2027-01-02T06:19:16Z",
+  "source": "fix/pqc-audit-2026-12-31",
+  "target": "release/2026-10-31",
+  "url": "https://github.com/shijianus/epomail/pull/6"
+}

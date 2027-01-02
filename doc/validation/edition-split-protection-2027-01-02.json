@@ -1,0 +1,12 @@
+{
+  "observedAt": "2027-01-02T06:20:38.652Z",
+  "branch": "release/free",
+  "requiredContexts": [
+    "Edition boundary (free and PQC)"
+  ],
+  "strict": true,
+  "enforceAdmins": true,
+  "allowForcePushes": false,
+  "allowDeletions": false,
+  "otherBranchesChanged": false
+}

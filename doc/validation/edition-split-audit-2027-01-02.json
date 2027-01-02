@@ -1,0 +1,84 @@
+{
+  "schema": "epomail.edition-split.audit.v1",
+  "observedAt": "2027-01-02T06:10:20.9341792Z",
+  "auditedCommit": "48a52457972f1412d902cb737d6a1d97c3171d48",
+  "freeBaseline": "24870add2909702d5dcf8036abf0d45ecbd0203d",
+  "pqcHistoryRoot": "1f3dfed690911016253701e898a2e8d09bd13cf7",
+  "checks": [
+    {
+      "name": "Offline Secret Scanning Gate",
+      "id": 53247259348,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "48a52457972f1412d902cb737d6a1d97c3171d48",
+      "head_branch": "fix/pqc-audit-2026-12-31",
+      "html_url": "https://github.com/shijianus/epomail/actions/runs/53247259348"
+    },
+    {
+      "name": "Security Audit",
+      "id": 53247259307,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "48a52457972f1412d902cb737d6a1d97c3171d48",
+      "head_branch": "fix/pqc-audit-2026-12-31",
+      "html_url": "https://github.com/shijianus/epomail/actions/runs/53247259307"
+    },
+    {
+      "name": "Quality Gates",
+      "id": 53247259374,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "48a52457972f1412d902cb737d6a1d97c3171d48",
+      "head_branch": "fix/pqc-audit-2026-12-31",
+      "html_url": "https://github.com/shijianus/epomail/actions/runs/53247259374"
+    },
+    {
+      "name": "Offline Secret Scanning Gate",
+      "id": 53247254567,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "48a52457972f1412d902cb737d6a1d97c3171d48",
+      "head_branch": "fix/pqc-audit-2026-12-31",
+      "html_url": "https://github.com/shijianus/epomail/actions/runs/53247254567"
+    },
+    {
+      "name": "Security Audit",
+      "id": 53247254721,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "48a52457972f1412d902cb737d6a1d97c3171d48",
+      "head_branch": "fix/pqc-audit-2026-12-31",
+      "html_url": "https://github.com/shijianus/epomail/actions/runs/53247254721"
+    },
+    {
+      "name": "Quality Gates",
+      "id": 53247254552,
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "failure",
+      "head_sha": "48a52457972f1412d902cb737d6a1d97c3171d48",
+      "head_branch": "fix/pqc-audit-2026-12-31",
+      "html_url": "https://github.com/shijianus/epomail/actions/runs/53247254552"
+    }
+  ],
+  "failedJobs": [
+    {
+      "name": "Worker (full test suite + deploy dry-run)",
+      "failedSteps": [
+        "D01 upgrade and D02 reader rollback (three local Workers, single and dual D1)"
+      ]
+    }
+  ],
+  "productionChanged": false,
+  "planChanged": false,
+  "releaseDecision": "NO-GO",
+  "existingUncommittedFiles": [
+    "scripts/pqc-upgrade-ci.sh",
+    "tests/pqc-upgrade.mjs"
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "schema": "epomail.edition-split.free-ci.v1",
+  "observedAt": "2027-01-02T06:22:22.6911819Z",
+  "sha": "f9e3563718a2d7253613ae11e9313091b13d9d88",
+  "checks": [
+    {
+      "name": "Edition boundary",
+      "id": 53259248484,
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259248484",
+      "failedJobs": []
+    },
+    {
+      "name": "Offline Secret Scanning Gate",
+      "id": 53259248465,
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259248465",
+      "failedJobs": [
+        {
+          "name": "Offline Credential & Fixture Gate",
+          "failedSteps": [
+            "Scan push history with gitleaks"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Security Audit",
+      "id": 53259248434,
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259248434",
+      "failedJobs": [
+        {
+          "name": "Worker security tests",
+          "failedSteps": [
+            "Worker dependency security audit"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Quality Gates",
+      "id": 53259248471,
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/shijianus/epomail/actions/runs/53259248471",
+      "failedJobs": [
+        {
+          "name": "Worker (full test suite + deploy dry-run)",
+          "failedSteps": [
+            "Worker dependency security audit"
+          ]
+        },
+        {
+          "name": "mail-vue production build",
+          "failedSteps": [
+            "Vue frontend dependency security audit"
+          ]
+        }
+      ]
+    }
+  ],
+  "boundaryVerified": true,
+  "deliveryApproved": false
+}
