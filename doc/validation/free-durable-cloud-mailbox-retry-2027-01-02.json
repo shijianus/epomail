@@ -1,0 +1,72 @@
+{
+  "schema": "epomail.free-cloud-mailbox.v1",
+  "observedAt": "2027-01-02T11:40:28.371Z",
+  "scope": "actual-candidate-API-bundle-with-disposable-cloud-D1-and-KV; no cloud UI or encrypted-mail product acceptance",
+  "runtime": "durable",
+  "checks": [],
+  "samples": [
+    {
+      "index": 1,
+      "path": "/api/init",
+      "sampleId": "sampleaa",
+      "httpStatus": 500,
+      "networkMs": 531,
+      "correct": false,
+      "edgeErrorCode": null,
+      "ray": "a7397df45faed045-SJC",
+      "tail": null,
+      "durableTail": null
+    }
+  ],
+  "cleanup": {
+    "tailClosed": true,
+    "durableClassDeleted": true,
+    "workerDeleted": true,
+    "kvDeleted": true,
+    "databaseDeleted": true
+  },
+  "freeDeliveryAccepted": false,
+  "freePlan": {
+    "confirmed": true,
+    "source": "Cloudflare CPU-limit validation",
+    "httpStatus": 400,
+    "code": 100328,
+    "subscriptionChanged": false
+  },
+  "bundle": {
+    "sha256": "7ebd2e7de7ef4c4790dd000ae11404c3e5ccdd7a57629b467c74feb89bb0852b",
+    "bytes": 6711381,
+    "wasmSha256": "4648f96e5677a174acb75bdc27c4c2a2cb342d77b13e3e34bbe45b7cc4e80d2b"
+  },
+  "worker": "epomail-free-probe-44b9cfd6",
+  "readiness": {
+    "ready": true,
+    "observations": [
+      {
+        "status": 404,
+        "ray": "a7397de37a18d045-SJC"
+      },
+      {
+        "status": 200,
+        "ray": "a7397df19edfd045-SJC"
+      }
+    ]
+  },
+  "passed": false,
+  "error": "Cold/idempotent initialization HTTP",
+  "summary": {
+    "samples": 1,
+    "functionalPassed": false,
+    "traceComplete": false,
+    "http5xx": 1,
+    "networkFailures": 0,
+    "cpuSamples": 0,
+    "cpuP50Ms": null,
+    "cpuP95Ms": null,
+    "cpuMaxMs": null,
+    "freeCpuBudgetMs": 10,
+    "freeCpuBudgetPassed": false,
+    "fullProductAcceptance": false
+  },
+  "finishedAt": "2027-01-02T11:41:02.736Z"
+}

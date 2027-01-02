@@ -1,0 +1,611 @@
+{
+  "schema": "epomail.pqc.free-cloud.v1",
+  "observedAt": "2027-01-02T07:59:43.635Z",
+  "profile": "epm-openpgp-pq-v1",
+  "scope": "isolated-E0-public-certificate-and-composite-challenge-verification-only",
+  "productionEnabled": false,
+  "samples": [
+    {
+      "index": 1,
+      "path": "/verify/sampleaa",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 921,
+      "ray": "a7383a0a9d32eb30-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleaa",
+        "eventTimestamp": 1798876791666,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 80,
+        "wallTime": 83,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 2,
+      "path": "/verify/sampleab",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 988,
+      "ray": "a7383a130e1e3023-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleab",
+        "eventTimestamp": 1798876793082,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 55,
+        "wallTime": 57,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 3,
+      "path": "/verify/sampleac",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 467,
+      "ray": "a7383a17390eeb30-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleac",
+        "eventTimestamp": 1798876793693,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 2,
+        "wallTime": 2,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 4,
+      "path": "/verify/samplead",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 336,
+      "ray": "a7383a1acb3aeb30-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/samplead",
+        "eventTimestamp": 1798876794107,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 47,
+        "wallTime": 49,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 5,
+      "path": "/verify/sampleae",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 702,
+      "ray": "a7383a1d8bd8eb30-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleae",
+        "eventTimestamp": 1798876794938,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 23,
+        "wallTime": 25,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 6,
+      "path": "/verify/sampleaf",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 432,
+      "ray": "a7383a235d33eb30-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleaf",
+        "eventTimestamp": 1798876795496,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 1,
+        "wallTime": 2,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 7,
+      "path": "/verify/sampleag",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 567,
+      "ray": "a7383a27c985eb30-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleag",
+        "eventTimestamp": 1798876796132,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 31,
+        "wallTime": 32,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 8,
+      "path": "/verify/sampleah",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 535,
+      "ray": "a7383a2bdc81eb30-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleah",
+        "eventTimestamp": 1798876796783,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 15,
+        "wallTime": 16,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 9,
+      "path": "/verify/sampleai",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 704,
+      "ray": "a7383a2f3cdaeb30-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleai",
+        "eventTimestamp": 1798876797614,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 1,
+        "wallTime": 2,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 10,
+      "path": "/verify/sampleaj",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 408,
+      "ray": "a7383a33d9dfeb30-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleaj",
+        "eventTimestamp": 1798876798092,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 25,
+        "wallTime": 28,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 11,
+      "path": "/verify/sampleak",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 456,
+      "ray": "a7383a381d43eb30-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleak",
+        "eventTimestamp": 1798876798786,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 19,
+        "wallTime": 20,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 12,
+      "path": "/verify/sampleal",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 937,
+      "ray": "a7383a3bbf5aeb30-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": null
+    },
+    {
+      "index": 13,
+      "path": "/verify/sampleam",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 1120,
+      "ray": "a7383a766c275655-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleam",
+        "eventTimestamp": 1798876809013,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 44,
+        "wallTime": 46,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 14,
+      "path": "/verify/samplean",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 604,
+      "ray": "a7383a7b7cab5655-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/samplean",
+        "eventTimestamp": 1798876809739,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 24,
+        "wallTime": 24,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 15,
+      "path": "/verify/sampleao",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 402,
+      "ray": "a7383a7fca3b5655-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleao",
+        "eventTimestamp": 1798876810288,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 1,
+        "wallTime": 2,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 16,
+      "path": "/verify/sampleap",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 397,
+      "ray": "a7383a82ec395655-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleap",
+        "eventTimestamp": 1798876810785,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 15,
+        "wallTime": 17,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 17,
+      "path": "/verify/sampleaq",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 690,
+      "ray": "a7383a860e025655-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleaq",
+        "eventTimestamp": 1798876811271,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 18,
+        "wallTime": 19,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 18,
+      "path": "/verify/samplear",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 957,
+      "ray": "a7383a8cbd526d29-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/samplear",
+        "eventTimestamp": 1798876812521,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 10,
+        "wallTime": 10,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 19,
+      "path": "/verify/sampleas",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 580,
+      "ray": "a7383a925d8e5655-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleas",
+        "eventTimestamp": 1798876813216,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 17,
+        "wallTime": 18,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 20,
+      "path": "/verify/sampleat",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 572,
+      "ray": "a7383a966a625655-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleat",
+        "eventTimestamp": 1798876813900,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 13,
+        "wallTime": 14,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 21,
+      "path": "/verify/sampleau",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 577,
+      "ray": "a7383a9a6f675655-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleau",
+        "eventTimestamp": 1798876814620,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 0,
+        "wallTime": 1,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 22,
+      "path": "/verify/sampleav",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 660,
+      "ray": "a7383aa05c375655-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleav",
+        "eventTimestamp": 1798876815570,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 24,
+        "wallTime": 25,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 23,
+      "path": "/verify/sampleaw",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 520,
+      "ray": "a7383aa53bf95655-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleaw",
+        "eventTimestamp": 1798876816196,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 9,
+        "wallTime": 10,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 24,
+      "path": "/verify/sampleax",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 1094,
+      "ray": "a7383aa83d525655-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleax",
+        "eventTimestamp": 1798876817409,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 2,
+        "wallTime": 2,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 25,
+      "path": "/verify/sampleay",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 786,
+      "ray": "a7383ab429d45655-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleay",
+        "eventTimestamp": 1798876818703,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 18,
+        "wallTime": 19,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 26,
+      "path": "/verify/sampleaz",
+      "variant": "altered-challenge",
+      "httpStatus": 400,
+      "networkMs": 474,
+      "ray": "a7383aba1b835655-SJC",
+      "code": "SIGNATURE_INVALID",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": null
+    },
+    {
+      "index": 27,
+      "path": "/verify/sampleba",
+      "variant": "wrong-fingerprint",
+      "httpStatus": 400,
+      "networkMs": 967,
+      "ray": "a7383af12e68c501-SJC",
+      "code": "FINGERPRINT_MISMATCH",
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/sampleba",
+        "eventTimestamp": 1798876828604,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 400,
+        "cpuTime": 5,
+        "wallTime": 5,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 28,
+      "path": "/verify/samplebb",
+      "variant": "valid",
+      "httpStatus": 200,
+      "networkMs": 702,
+      "ray": "a7383af71bbfc501-SJC",
+      "code": null,
+      "edgeErrorCode": null,
+      "correct": true,
+      "tail": {
+        "path": "/verify/samplebb",
+        "eventTimestamp": 1798876829456,
+        "outcome": "ok",
+        "scriptVersion": "3e6ad812-694b-446b-a4db-1af3ab4bcdee",
+        "status": 200,
+        "cpuTime": 88,
+        "wallTime": 92,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 29,
+      "path": "/verify/samplebc",
+      "variant": "altered-challenge",
+      "networkError": "TypeError",
+      "correct": false,
+      "tail": null
+    },
+    {
+      "index": 30,
+      "path": "/verify/samplebd",
+      "variant": "wrong-fingerprint",
+      "networkError": "TypeError",
+      "correct": false,
+      "tail": null
+    }
+  ],
+  "cleanup": {
+    "privateHandleLocked": true,
+    "backupBufferCleared": true,
+    "tailClosed": true,
+    "workerDeleted": true,
+    "noDatabaseKvOrObjectsCreated": true
+  },
+  "bundle": {
+    "bytes": 420622,
+    "gzipBytes": 143904,
+    "sha256": "283e6df797f131b80f725ed6c9341d64f6df8dde0b30d28c68d3699c504086cf"
+  },
+  "worker": "epomail-pqc-probe-0ba81c75",
+  "versionId": null,
+  "passed": false,
+  "finishedAt": "2027-01-02T08:01:00.844Z"
+}

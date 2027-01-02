@@ -1,0 +1,114 @@
+{
+  "schema": "epomail.free-cloud-diagnostics.v1",
+  "observedAt": "2027-01-02T08:09:59.550Z",
+  "scope": "disposable-worker-current-password-implementation; not full mailbox acceptance",
+  "iterations": 210000,
+  "implementation": "native-sync",
+  "wasmSha256": "4648f96e5677a174acb75bdc27c4c2a2cb342d77b13e3e34bbe45b7cc4e80d2b",
+  "samples": [
+    {
+      "index": 1,
+      "path": "/derive/sampleaa",
+      "httpStatus": 500,
+      "networkMs": 248,
+      "correct": false,
+      "ray": "a738490e9c567aca-SJC",
+      "diagnostic": "NATIVE_ITERATION_LIMIT",
+      "edgeErrorCode": null,
+      "tail": {
+        "path": "/derive/sampleaa",
+        "eventTimestamp": 1798877406547,
+        "outcome": "ok",
+        "scriptVersion": "fedb301a-6d8b-4d0a-bd8a-6f374200f33f",
+        "status": 500,
+        "cpuTime": 0,
+        "wallTime": 1,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 2,
+      "path": "/derive/sampleab",
+      "httpStatus": 500,
+      "networkMs": 257,
+      "correct": false,
+      "ray": "a73849118f8f7aca-SJC",
+      "diagnostic": "NATIVE_ITERATION_LIMIT",
+      "edgeErrorCode": null,
+      "tail": {
+        "path": "/derive/sampleab",
+        "eventTimestamp": 1798877407031,
+        "outcome": "ok",
+        "scriptVersion": "fedb301a-6d8b-4d0a-bd8a-6f374200f33f",
+        "status": 500,
+        "cpuTime": 0,
+        "wallTime": 0,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 3,
+      "path": "/derive/sampleac",
+      "httpStatus": 500,
+      "networkMs": 204,
+      "correct": false,
+      "ray": "a7384913ca707aca-SJC",
+      "diagnostic": "NATIVE_ITERATION_LIMIT",
+      "edgeErrorCode": null,
+      "tail": {
+        "path": "/derive/sampleac",
+        "eventTimestamp": 1798877407337,
+        "outcome": "ok",
+        "scriptVersion": "fedb301a-6d8b-4d0a-bd8a-6f374200f33f",
+        "status": 500,
+        "cpuTime": 0,
+        "wallTime": 0,
+        "exceptions": []
+      }
+    }
+  ],
+  "cleanup": {
+    "tailClosed": true,
+    "workerDeleted": true,
+    "noDatabaseKvOrObjectsCreated": true
+  },
+  "freePlan": {
+    "confirmed": true,
+    "source": "Cloudflare CPU-limit validation",
+    "httpStatus": 400,
+    "code": 100328,
+    "subscriptionChanged": false
+  },
+  "accountSettings": {
+    "defaultUsageModel": "standard"
+  },
+  "planReadError": "Cloudflare API HTTP 403; codes 10000",
+  "worker": "epomail-free-probe-c8e77aa8",
+  "versionId": null,
+  "readiness": {
+    "ready": true,
+    "observations": [
+      {
+        "status": 200,
+        "ray": "a738490bf9567aca-SJC"
+      }
+    ]
+  },
+  "summary": {
+    "samples": 3,
+    "functionalPassed": false,
+    "traceComplete": true,
+    "http5xx": 3,
+    "networkFailures": 0,
+    "cpuSamples": 3,
+    "cpuP50Ms": 0,
+    "cpuP95Ms": 0,
+    "cpuMaxMs": 0,
+    "freeCpuBudgetMs": 10,
+    "freeCpuBudgetPassed": true,
+    "fullProductAcceptance": false
+  },
+  "passed": false,
+  "freeDeliveryAccepted": false,
+  "finishedAt": "2027-01-02T08:10:11.768Z"
+}

@@ -1,0 +1,31 @@
+{
+  "observedAt": "2027-01-02T11:57:55.550Z",
+  "readOnly": true,
+  "testWorkersChecked": 19,
+  "leftovers": [],
+  "allTestWorkersAbsent": true,
+  "deployments": [
+    {
+      "name": "epomail",
+      "id": "a6dfcdb9-6771-4bd5-8603-b3a97b63303f",
+      "versions": [
+        {
+          "version_id": "4e0cdcc2-0e77-4b1f-89f9-f3b594370609",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "name": "epomail-staging",
+      "id": "583a05b4-ebdb-4809-8a24-d63132c4dbfa",
+      "versions": [
+        {
+          "version_id": "7dad8b73-a9a8-45bc-a846-9cd4b7bbb2ac",
+          "percentage": 100
+        }
+      ]
+    }
+  ],
+  "productionPreserved": true,
+  "stagingPreserved": true
+}

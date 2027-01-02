@@ -1,0 +1,80 @@
+{
+  "observedAt": "2027-01-02T08:12:35.888Z",
+  "sources": {
+    "password": "doc/validation/free-cloud-password-verified-plan-2027-01-02.json",
+    "pqc": "doc/validation/pqc-free-cloud-verified-plan-2027-01-02.json",
+    "mailbox": "doc/validation/free-cloud-mailbox-2027-01-02.json"
+  },
+  "decision": "BLOCK",
+  "fullProductAcceptance": false,
+  "blocking": [
+    {
+      "id": "password",
+      "reason": "Every sample must be correct and have an ok execution log"
+    },
+    {
+      "id": "password",
+      "reason": "Every measured invocation must fit the 10 ms Free CPU budget"
+    },
+    {
+      "id": "password",
+      "reason": "Temporary resources and key handles must be cleaned up"
+    },
+    {
+      "id": "pqc",
+      "reason": "Every sample must be correct and have an ok execution log"
+    },
+    {
+      "id": "pqc",
+      "reason": "Every measured invocation must fit the 10 ms Free CPU budget"
+    },
+    {
+      "id": "mailbox",
+      "reason": "Every measured invocation must fit the 10 ms Free CPU budget"
+    }
+  ],
+  "summaries": {
+    "password": {
+      "samples": 60,
+      "functionalPassed": false,
+      "traceComplete": false,
+      "http5xx": 4,
+      "networkFailures": 0,
+      "cpuSamples": 55,
+      "cpuP50Ms": 108,
+      "cpuP95Ms": 215,
+      "cpuMaxMs": 220,
+      "freeCpuBudgetMs": 10,
+      "freeCpuBudgetPassed": false,
+      "fullProductAcceptance": false
+    },
+    "pqc": {
+      "samples": 60,
+      "functionalPassed": true,
+      "traceComplete": false,
+      "http5xx": 0,
+      "networkFailures": 0,
+      "cpuSamples": 56,
+      "cpuP50Ms": 10,
+      "cpuP95Ms": 50,
+      "cpuMaxMs": 73,
+      "freeCpuBudgetMs": 10,
+      "freeCpuBudgetPassed": false,
+      "fullProductAcceptance": false
+    },
+    "mailbox": {
+      "samples": 37,
+      "functionalPassed": true,
+      "traceComplete": true,
+      "http5xx": 0,
+      "networkFailures": 0,
+      "cpuSamples": 37,
+      "cpuP50Ms": 6,
+      "cpuP95Ms": 173,
+      "cpuMaxMs": 467,
+      "freeCpuBudgetMs": 10,
+      "freeCpuBudgetPassed": false,
+      "fullProductAcceptance": false
+    }
+  }
+}

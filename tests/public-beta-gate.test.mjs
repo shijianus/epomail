@@ -19,7 +19,7 @@ function manifest(scope = 'mail-public-beta', oauthProviders = []) {
   const ids = [...candidateIds, ...stagingIds, ...(scope === 'internal-pilot' ? ['pilot-isolation'] : fullOnly),
     ...oauthProviders.map(provider => `oauth:${provider}`)];
   return {
-    schemaVersion: 1, scope, sha, artifactSha256, stagingOrigin: 'https://staging.example.test',
+    schemaVersion: 1, scope, sha, artifactSha256, hostingPlan: 'workers-paid', stagingOrigin: 'https://staging.example.test',
     stagingVersionId, stagingDeploymentId, oauthProviders,
     gates: ids.map(id => ({
       id, status: 'PASS', sha, artifactSha256, environment: candidateIds.includes(id) || id === 'credential-retirement' ? 'candidate' : 'staging',
@@ -60,6 +60,37 @@ test('mail public beta requires every applicable gate, including each enabled Id
   const result = evaluateBetaEvidence(evidence, options);
   assert.equal(result.decision, 'BLOCK');
   assert.deepEqual(result.blocking.map(row => row.id), ['webhook', 'oauth:github']);
+});
+
+test('claiming Workers Free requires independent resource evidence in addition to the existing product gates', () => {
+  const evidence = manifest();
+  evidence.hostingPlan = 'workers-free';
+  const result = evaluateBetaEvidence(evidence, { sha, scope: evidence.scope });
+  assert.equal(result.decision, 'BLOCK');
+  assert.ok(result.blocking.some(x => x.id === 'free-plan'));
+  delete evidence.hostingPlan;
+  assert.ok(evaluateBetaEvidence(evidence, { sha, scope: evidence.scope }).blocking.some(x => x.id === 'hosting-plan'));
+});
+
+test('Free resource reports cannot be reused across candidates, dirty worktrees or release archives', () => {
+  const evidence = manifest(); evidence.hostingPlan = 'workers-free';
+  const shared = { observedAt: new Date().toISOString(), sourceSha: sha, sourceDirty: false, artifactSha256,
+    freePlan: { confirmed: true, code: 100328, subscriptionChanged: false },
+    cleanup: { workerDeleted: true, tailClosed: true, privateHandleLocked: true, backupBufferCleared: true, databaseDeleted: true, kvDeleted: true },
+    samples: Array.from({ length: 30 }, (_, i) => ({ correct: true, httpStatus: 200,
+      variant: ['valid', 'altered-challenge', 'wrong-fingerprint'][i % 3], tail: { outcome: 'ok', cpuTime: 1 } })) };
+  evidence.freePlanReports = {
+    password: structuredClone({ ...shared, schema: 'epomail.free-cloud-diagnostics.v1', iterations: 210000 }),
+    pqc: structuredClone({ ...shared, schema: 'epomail.pqc.free-cloud.v1' }),
+    mailbox: structuredClone({ ...shared, schema: 'epomail.free-cloud-mailbox.v1', checks: [
+      'CLOUD-COLD-INIT', 'CLOUD-IDEMPOTENT-INIT', 'SIX-ROLES-ONE-OWNER-210000-CONTRACT',
+      'TEN-REAL-PASSWORD-LOGINS-AND-MAILBOX-READS', 'INTERNAL-DELIVERY-REPLAY-NO-DUPLICATE'].map(id => ({ id, status: 'PASS' })) })
+  };
+  assert.equal(evaluateBetaEvidence(evidence, { sha, scope: evidence.scope }).decision, 'GO_PUBLIC_BETA');
+  for (const update of [{ sourceDirty: true }, { sourceSha: 'f'.repeat(40) }, { artifactSha256: 'e'.repeat(64) }]) {
+    const changed = structuredClone(evidence); Object.assign(changed.freePlanReports.pqc, update);
+    assert.ok(evaluateBetaEvidence(changed, { sha, scope: changed.scope }).blocking.some(x => x.id === 'free-plan-source'));
+  }
 });
 
 test('old public evidence, unreviewed credentials and outstanding sessions block public admission', () => {

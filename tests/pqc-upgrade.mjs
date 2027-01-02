@@ -19,11 +19,14 @@ const before = await readFile(previous, 'utf8');
 const after = await readFile(candidate, 'utf8');
 const reader = await readFile(compatible, 'utf8');
 assert.ok(before && after && reader && new Set([before, after, reader]).size === 3, 'use three distinct nonempty bundles');
+const bundlePaths = new Map([[before, await realpath(previous)], [after, await realpath(candidate)], [reader, await realpath(compatible)]]);
 const secret = () => randomBytes(32).toString('base64url');
 
 async function withWorker(script, state, dual, bindings, run) {
 	const mf = new Miniflare({
-		script, modules: true, compatibilityDate: '2025-06-04', compatibilityFlags: ['nodejs_als'],
+		script, scriptPath: bundlePaths.get(script), modules: true, compatibilityDate: '2025-06-04',
+		modulesRules: [{ type: 'CompiledWasm', include: ['**/*.wasm'] }],
+		compatibilityFlags: script === after ? ['nodejs_compat'] : ['nodejs_als'],
 		host: '127.0.0.1', cf: false, log: new NoOpLog(), bindings,
 		// The pre-A1 bundle logs the generated owner address on first boot.
 		handleRuntimeStdio(stdout, stderr) { stdout.resume(); stderr.resume(); },

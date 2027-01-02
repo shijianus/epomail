@@ -57,6 +57,18 @@ build_history() {
 # Test the actual release dry-run bytes, not a third, differently configured current build.
 prepare current "$current" tests/pqc-upgrade.mjs mail-worker/test/helpers doc/release/pqc-attachment-inventory.sql
 cp -- "$1" "$work/current/out/index.js"
+# A Worker can have a compiled accelerator alongside index.js. Verify both
+# independent builds and copy exactly the reviewed, tracked module as well.
+shopt -s nullglob
+first_modules=("$(dirname -- "$1")/"*.wasm)
+second_modules=("$(dirname -- "$2")/"*.wasm)
+[[ ${#first_modules[@]} == 1 && ${#second_modules[@]} == 1 ]] || fail 'expected one accelerator in each current build'
+module_name=$(basename -- "${first_modules[0]}")
+[[ $module_name =~ ^[0-9a-f]{40}-pbkdf2-sha256\.wasm$ && $(basename -- "${second_modules[0]}") == "$module_name" ]] || fail 'unexpected accelerator name'
+cmp -- "${first_modules[0]}" "${second_modules[0]}"
+cmp -- "${first_modules[0]}" mail-worker/src/utils/pbkdf2-sha256.wasm
+cp -- "${first_modules[0]}" "$work/current/out/$module_name"
+shopt -u nullglob
 build_history pre "$pre"
 build_history reader "$reader"
 

@@ -1,0 +1,48 @@
+{
+  "observedAt": "2027-01-02T08:06:14.339Z",
+  "checks": [
+    {
+      "evidence": "free-cloud-password-baseline",
+      "worker": "epomail-free-probe-08088400",
+      "initiallyPresent": false,
+      "deleted": true
+    },
+    {
+      "evidence": "free-cloud-password-correlated",
+      "worker": "epomail-free-probe-5579ddf7",
+      "initiallyPresent": false,
+      "deleted": true
+    },
+    {
+      "evidence": "free-cloud-password-final",
+      "worker": "epomail-free-probe-9aa0dbba",
+      "initiallyPresent": false,
+      "deleted": true
+    },
+    {
+      "evidence": "free-cloud-password-tail",
+      "worker": "epomail-free-probe-8ff95943",
+      "initiallyPresent": false,
+      "deleted": true
+    },
+    {
+      "evidence": "free-cloud-password-verified-plan",
+      "worker": "epomail-free-probe-6575a391",
+      "initiallyPresent": false,
+      "deleted": true
+    },
+    {
+      "evidence": "pqc-free-cloud",
+      "worker": "epomail-pqc-probe-0ba81c75",
+      "initiallyPresent": false,
+      "deleted": true
+    },
+    {
+      "evidence": "pqc-free-cloud-verified-plan",
+      "worker": "epomail-pqc-probe-ad507dfd",
+      "initiallyPresent": false,
+      "deleted": true
+    }
+  ],
+  "passed": true
+}

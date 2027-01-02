@@ -1,0 +1,23 @@
+{
+  "schema": "epomail.free-cloud-mailbox.v1",
+  "observedAt": "2027-01-02T11:40:04.974Z",
+  "scope": "actual-candidate-API-bundle-with-disposable-cloud-D1-and-KV; no cloud UI or encrypted-mail product acceptance",
+  "runtime": "durable",
+  "checks": [],
+  "samples": [],
+  "cleanup": {
+    "tailClosed": true,
+    "workerDeleted": true
+  },
+  "freeDeliveryAccepted": false,
+  "freePlan": {
+    "confirmed": true,
+    "source": "Cloudflare CPU-limit validation",
+    "httpStatus": 400,
+    "code": 100328,
+    "subscriptionChanged": false
+  },
+  "passed": false,
+  "error": "ENOENT: no such file or directory, open 'D:\\Users\\Smart Kevin\\OneDrive\\Desktop\\epomail\\mail-worker\\.wrangler\\free-durable\\index.js'",
+  "finishedAt": "2027-01-02T11:40:06.923Z"
+}

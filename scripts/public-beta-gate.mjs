@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { assertSafeBaseUrl, DEFAULT_CONFIG, parseToml } from './lib/oauth-staging.mjs';
 import { validateBaseOrigin } from './check-privacy-readiness.mjs';
+import { evaluateFreePlanEvidence } from './free-plan-gate.mjs';
 
 const REQUIRED = {
   ci: 'candidate',
@@ -50,6 +51,7 @@ export function createEvidenceTemplate(sha, scope) {
   if (!['mail-public-beta', 'internal-pilot'].includes(scope)) throw new Error('Select a valid release scope');
   return {
     schemaVersion: 1, scope, sha, artifactSha256: '', stagingOrigin: '',
+    hostingPlan: 'workers-free', freePlanReports: null,
     stagingVersionId: '', stagingDeploymentId: '', oauthProviders: [],
     gates: Array.from(requiredGates(scope), ([id, environment]) => ({
       id, environment, sha, status: 'NOT_RUN', owner: '', reviewer: '',
@@ -78,6 +80,16 @@ export function evaluateBetaEvidence(evidence, { sha, scope }) {
   require(evidence.schemaVersion === 1, 'manifest', 'Expected schemaVersion 1');
   require(evidence.scope === scope, 'scope', 'Evidence scope must equal requested scope');
   require(evidence.sha === sha, 'candidate', 'Evidence belongs to a different commit');
+  require(['workers-free', 'workers-paid'].includes(evidence.hostingPlan), 'hosting-plan', 'Declare the verified hosting plan');
+  if (evidence.hostingPlan === 'workers-free') {
+    const free = evaluateFreePlanEvidence(evidence.freePlanReports);
+    require(free.decision === 'PASS_FREE_RESOURCE_CHECKS', 'free-plan', 'Free cloud password, PQC and actual mailbox resource checks must all pass');
+    require(['password', 'pqc', 'mailbox'].every(id => {
+      const report = evidence.freePlanReports?.[id];
+      return report?.sourceSha === sha && report?.sourceDirty === false && DIGEST.test(report?.artifactSha256 || '')
+        && report.artifactSha256 === evidence.artifactSha256;
+    }), 'free-plan-source', 'Free observations must identify the same clean candidate SHA and accepted artifact');
+  }
   require(DIGEST.test(evidence.artifactSha256 ?? ''), 'artifact', 'Missing SHA-256 of candidate artifact');
   require(present(evidence.stagingOrigin), 'staging', 'Missing accepted staging origin');
   require(present(evidence.stagingVersionId) && present(evidence.stagingDeploymentId), 'staging',

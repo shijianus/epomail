@@ -1,0 +1,855 @@
+{
+  "schema": "epomail.free-cloud-mailbox.v1",
+  "observedAt": "2027-01-02T08:04:17.333Z",
+  "scope": "actual-candidate-API-bundle-with-disposable-cloud-D1-and-KV; no cloud UI or encrypted-mail product acceptance",
+  "checks": [
+    {
+      "id": "CLOUD-COLD-INIT",
+      "status": "PASS"
+    },
+    {
+      "id": "CLOUD-IDEMPOTENT-INIT",
+      "status": "PASS"
+    },
+    {
+      "id": "SIX-ROLES-ONE-OWNER-210000-CONTRACT",
+      "status": "PASS"
+    },
+    {
+      "id": "TEN-REAL-PASSWORD-LOGINS-AND-MAILBOX-READS",
+      "status": "PASS"
+    },
+    {
+      "id": "INTERNAL-DELIVERY-REPLAY-NO-DUPLICATE",
+      "status": "PASS"
+    }
+  ],
+  "samples": [
+    {
+      "index": 1,
+      "path": "/api/init",
+      "sampleId": "sampleaa",
+      "httpStatus": 200,
+      "networkMs": 50881,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73841e0b8c02994-SJC",
+      "tail": {
+        "path": "/api/init",
+        "sampleId": "sampleaa",
+        "eventTimestamp": 1798877112468,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 467,
+        "wallTime": 49816,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 2,
+      "path": "/api/init",
+      "sampleId": "sampleab",
+      "httpStatus": 200,
+      "networkMs": 36145,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738431dfd73138a-SJC",
+      "tail": {
+        "path": "/api/init",
+        "sampleId": "sampleab",
+        "eventTimestamp": 1798877163195,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 109,
+        "wallTime": 35595,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 3,
+      "path": "/api/login",
+      "sampleId": "sampleac",
+      "httpStatus": 200,
+      "networkMs": 5352,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844037852138a-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleac",
+        "eventTimestamp": 1798877199996,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 137,
+        "wallTime": 5070,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 4,
+      "path": "/api/email/list",
+      "sampleId": "samplead",
+      "httpStatus": 200,
+      "networkMs": 1051,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844278f54138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "samplead",
+        "eventTimestamp": 1798877205710,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 11,
+        "wallTime": 398,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 5,
+      "path": "/api/logout",
+      "sampleId": "sampleae",
+      "httpStatus": 200,
+      "networkMs": 1206,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738442bbf14138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "sampleae",
+        "eventTimestamp": 1798877206358,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 3,
+        "wallTime": 966,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 6,
+      "path": "/api/login",
+      "sampleId": "sampleaf",
+      "httpStatus": 200,
+      "networkMs": 3398,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384435ac5ca249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleaf",
+        "eventTimestamp": 1798877207989,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 136,
+        "wallTime": 2736,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 7,
+      "path": "/api/email/list",
+      "sampleId": "sampleag",
+      "httpStatus": 200,
+      "networkMs": 1007,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844486fbf138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "sampleag",
+        "eventTimestamp": 1798877210969,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 6,
+        "wallTime": 387,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 8,
+      "path": "/api/logout",
+      "sampleId": "sampleah",
+      "httpStatus": 200,
+      "networkMs": 1214,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738444ecb07138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "sampleah",
+        "eventTimestamp": 1798877211967,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 3,
+        "wallTime": 975,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 9,
+      "path": "/api/login",
+      "sampleId": "sampleai",
+      "httpStatus": 200,
+      "networkMs": 3078,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844562e3fa249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleai",
+        "eventTimestamp": 1798877213207,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 148,
+        "wallTime": 2824,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 10,
+      "path": "/api/email/list",
+      "sampleId": "sampleaj",
+      "httpStatus": 200,
+      "networkMs": 610,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844696a49138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "sampleaj",
+        "eventTimestamp": 1798877216229,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 8,
+        "wallTime": 395,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 11,
+      "path": "/api/logout",
+      "sampleId": "sampleak",
+      "httpStatus": 200,
+      "networkMs": 1181,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738446d391d138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "sampleak",
+        "eventTimestamp": 1798877216836,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 4,
+        "wallTime": 975,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 12,
+      "path": "/api/login",
+      "sampleId": "sampleal",
+      "httpStatus": 200,
+      "networkMs": 3022,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384474ae43a249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleal",
+        "eventTimestamp": 1798877218063,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 140,
+        "wallTime": 2784,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 13,
+      "path": "/api/email/list",
+      "sampleId": "sampleam",
+      "httpStatus": 200,
+      "networkMs": 657,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384487a96c138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "sampleam",
+        "eventTimestamp": 1798877221084,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 13,
+        "wallTime": 403,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 14,
+      "path": "/api/logout",
+      "sampleId": "samplean",
+      "httpStatus": 200,
+      "networkMs": 1187,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738448ba892138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "samplean",
+        "eventTimestamp": 1798877221704,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 3,
+        "wallTime": 969,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 15,
+      "path": "/api/login",
+      "sampleId": "sampleao",
+      "httpStatus": 200,
+      "networkMs": 3361,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844955ccaa249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleao",
+        "eventTimestamp": 1798877223319,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 96,
+        "wallTime": 2730,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 16,
+      "path": "/api/email/list",
+      "sampleId": "sampleap",
+      "httpStatus": 200,
+      "networkMs": 647,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844a82c7c138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "sampleap",
+        "eventTimestamp": 1798877226282,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 5,
+        "wallTime": 395,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 17,
+      "path": "/api/logout",
+      "sampleId": "sampleaq",
+      "httpStatus": 200,
+      "networkMs": 1182,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844ac1c60138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "sampleaq",
+        "eventTimestamp": 1798877226907,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 2,
+        "wallTime": 966,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 18,
+      "path": "/api/login",
+      "sampleId": "samplear",
+      "httpStatus": 200,
+      "networkMs": 3187,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844b36c5da249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "samplear",
+        "eventTimestamp": 1798877228119,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 173,
+        "wallTime": 2936,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 19,
+      "path": "/api/email/list",
+      "sampleId": "sampleas",
+      "httpStatus": 200,
+      "networkMs": 939,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844c95bee138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "sampleas",
+        "eventTimestamp": 1798877231595,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 8,
+        "wallTime": 394,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 20,
+      "path": "/api/logout",
+      "sampleId": "sampleat",
+      "httpStatus": 200,
+      "networkMs": 1190,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844cd3b62138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "sampleat",
+        "eventTimestamp": 1798877232224,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 2,
+        "wallTime": 970,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 21,
+      "path": "/api/login",
+      "sampleId": "sampleau",
+      "httpStatus": 200,
+      "networkMs": 3014,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844d4ab3ca249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleau",
+        "eventTimestamp": 1798877233428,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 91,
+        "wallTime": 2780,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 22,
+      "path": "/api/email/list",
+      "sampleId": "sampleav",
+      "httpStatus": 200,
+      "networkMs": 709,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844e77a81138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "sampleav",
+        "eventTimestamp": 1798877236414,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 4,
+        "wallTime": 383,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 23,
+      "path": "/api/logout",
+      "sampleId": "sampleaw",
+      "httpStatus": 200,
+      "networkMs": 1167,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844ebea48138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "sampleaw",
+        "eventTimestamp": 1798877237112,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 3,
+        "wallTime": 971,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 24,
+      "path": "/api/login",
+      "sampleId": "sampleax",
+      "httpStatus": 200,
+      "networkMs": 2984,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73844f3397ea249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleax",
+        "eventTimestamp": 1798877238343,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 122,
+        "wallTime": 2729,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 25,
+      "path": "/api/email/list",
+      "sampleId": "sampleay",
+      "httpStatus": 200,
+      "networkMs": 732,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384505d9c2138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "sampleay",
+        "eventTimestamp": 1798877241262,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 6,
+        "wallTime": 388,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 26,
+      "path": "/api/logout",
+      "sampleId": "sampleaz",
+      "httpStatus": 200,
+      "networkMs": 1175,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738450a79b8138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "sampleaz",
+        "eventTimestamp": 1798877241996,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 2,
+        "wallTime": 976,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 27,
+      "path": "/api/login",
+      "sampleId": "sampleba",
+      "httpStatus": 200,
+      "networkMs": 3018,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384511ce00a249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "sampleba",
+        "eventTimestamp": 1798877243200,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 146,
+        "wallTime": 2796,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 28,
+      "path": "/api/email/list",
+      "sampleId": "samplebb",
+      "httpStatus": 200,
+      "networkMs": 596,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384524a982138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "samplebb",
+        "eventTimestamp": 1798877246189,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 4,
+        "wallTime": 388,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 29,
+      "path": "/api/logout",
+      "sampleId": "samplebc",
+      "httpStatus": 200,
+      "networkMs": 1168,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384528683c138a-SJC",
+      "tail": {
+        "path": "/api/logout",
+        "sampleId": "samplebc",
+        "eventTimestamp": 1798877246786,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 2,
+        "wallTime": 971,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 30,
+      "path": "/api/login",
+      "sampleId": "samplebd",
+      "httpStatus": 200,
+      "networkMs": 3446,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384531cf63a249-SJC",
+      "tail": {
+        "path": "/api/login",
+        "sampleId": "samplebd",
+        "eventTimestamp": 1798877248334,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 161,
+        "wallTime": 2875,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 31,
+      "path": "/api/email/list",
+      "sampleId": "samplebe",
+      "httpStatus": 200,
+      "networkMs": 628,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73845453b30138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "samplebe",
+        "eventTimestamp": 1798877251420,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 6,
+        "wallTime": 392,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 32,
+      "path": "/api/account/list",
+      "sampleId": "samplebf",
+      "httpStatus": 200,
+      "networkMs": 557,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738454929da138a-SJC",
+      "tail": {
+        "path": "/api/account/list",
+        "sampleId": "samplebf",
+        "eventTimestamp": 1798877252030,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 2,
+        "wallTime": 347,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 33,
+      "path": "/api/email/sidebarStats",
+      "sampleId": "samplebg",
+      "httpStatus": 200,
+      "networkMs": 544,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738454c9fc1138a-SJC",
+      "tail": {
+        "path": "/api/email/sidebarStats",
+        "sampleId": "samplebg",
+        "eventTimestamp": 1798877252581,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 1,
+        "wallTime": 348,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 34,
+      "path": "/api/setting/websiteConfig",
+      "sampleId": "samplebh",
+      "httpStatus": 200,
+      "networkMs": 901,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a73845500dd1138a-SJC",
+      "tail": {
+        "path": "/api/setting/websiteConfig",
+        "sampleId": "samplebh",
+        "eventTimestamp": 1798877253131,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 5,
+        "wallTime": 697,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 35,
+      "path": "/api/email/send",
+      "sampleId": "samplebi",
+      "httpStatus": 200,
+      "networkMs": 3078,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a7384555a84c138a-SJC",
+      "tail": {
+        "path": "/api/email/send",
+        "sampleId": "samplebi",
+        "eventTimestamp": 1798877254050,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 17,
+        "wallTime": 2851,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 36,
+      "path": "/api/email/send",
+      "sampleId": "samplebj",
+      "httpStatus": 200,
+      "networkMs": 1781,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738456b2875138a-SJC",
+      "tail": {
+        "path": "/api/email/send",
+        "sampleId": "samplebj",
+        "eventTimestamp": 1798877257467,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 8,
+        "wallTime": 1052,
+        "exceptions": []
+      }
+    },
+    {
+      "index": 37,
+      "path": "/api/email/list",
+      "sampleId": "samplebk",
+      "httpStatus": 200,
+      "networkMs": 620,
+      "correct": true,
+      "edgeErrorCode": null,
+      "ray": "a738457408d1138a-SJC",
+      "tail": {
+        "path": "/api/email/list",
+        "sampleId": "samplebk",
+        "eventTimestamp": 1798877258891,
+        "outcome": "ok",
+        "scriptVersion": "93e175b3-62fa-457a-84bc-e922c70dbeed",
+        "status": 200,
+        "cpuTime": 6,
+        "wallTime": 397,
+        "exceptions": []
+      }
+    }
+  ],
+  "cleanup": {
+    "tailClosed": true,
+    "workerDeleted": true,
+    "kvDeleted": true,
+    "databaseDeleted": true
+  },
+  "freeDeliveryAccepted": false,
+  "freePlan": {
+    "confirmed": true,
+    "source": "Cloudflare CPU-limit validation",
+    "httpStatus": 400,
+    "code": 100328,
+    "subscriptionChanged": false
+  },
+  "bundle": {
+    "sha256": "3f7d2531054f3723d64a8f6e6b0e1e88e8590137e72bb89080dfe0599af3f43d",
+    "bytes": 6709228,
+    "wasmSha256": "4648f96e5677a174acb75bdc27c4c2a2cb342d77b13e3e34bbe45b7cc4e80d2b"
+  },
+  "worker": "epomail-free-probe-897a0046",
+  "readiness": {
+    "ready": true,
+    "observations": [
+      {
+        "status": 404,
+        "ray": "a73841cc6cc71fa8-SJC"
+      },
+      {
+        "status": 200,
+        "ray": "a73841da69891fa8-SJC"
+      }
+    ]
+  },
+  "summary": {
+    "samples": 37,
+    "functionalPassed": true,
+    "traceComplete": true,
+    "http5xx": 0,
+    "networkFailures": 0,
+    "cpuSamples": 37,
+    "cpuP50Ms": 6,
+    "cpuP95Ms": 173,
+    "cpuMaxMs": 467,
+    "freeCpuBudgetMs": 10,
+    "freeCpuBudgetPassed": false,
+    "fullProductAcceptance": false
+  },
+  "passed": true,
+  "finishedAt": "2027-01-02T08:07:48.012Z"
+}

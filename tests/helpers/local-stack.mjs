@@ -82,7 +82,7 @@ export function localEnvironment(directory, source = process.env) {
 	};
 }
 
-export async function writeLocalConfig(directory, workerDir, assetsDir = path.join(workerDir, 'dist'), workerEntry = path.join(workerDir, 'src/index.js'), prebuilt = false, profileRequests = false, enablePatIssuance = false, enableTransportInfo = false) {
+export async function writeLocalConfig(directory, workerDir, assetsDir = path.join(workerDir, 'dist'), workerEntry = path.join(workerDir, 'src/index.js'), prebuilt = false, profileRequests = false, enablePatIssuance = false, enableTransportInfo = false, freeRuntime = false) {
 	const secrets = {
 		jwt_secret: randomBytes(32).toString('base64url'),
 		totp_enc_key: randomBytes(32).toString('base64'),
@@ -103,7 +103,7 @@ export async function writeLocalConfig(directory, workerDir, assetsDir = path.jo
 		profileImport = "import { profileWorker } from './profile-local-worker.mjs';\n";
 		exportedWorker = 'profileWorker(worker)';
 	}
-	await fs.writeFile(entryPath, `import worker from ${JSON.stringify(mainPath)};\nObject.defineProperty(globalThis, 'fetch', { value: async () => { throw new Error('External network is disabled in the isolated test worker'); }, writable: false, configurable: false });\n${profileImport}export default ${exportedWorker};\n`, { mode: 0o600, flag: 'wx' });
+	await fs.writeFile(entryPath, `import worker from ${JSON.stringify(mainPath)};\n${freeRuntime ? `export { FreeMailRuntime } from ${JSON.stringify(mainPath)};\n` : ''}Object.defineProperty(globalThis, 'fetch', { value: async () => { throw new Error('External network is disabled in the isolated test worker'); }, writable: false, configurable: false });\n${profileImport}export default ${exportedWorker};\n`, { mode: 0o600, flag: 'wx' });
 	const configPath = path.join(directory, 'wrangler.json');
 	await fs.writeFile(configPath, JSON.stringify({
 		name: 'epomail-local-test',
@@ -116,6 +116,8 @@ export async function writeLocalConfig(directory, workerDir, assetsDir = path.jo
 		} : {}),
 		compatibility_date: '2025-06-04',
 		compatibility_flags: ['nodejs_compat'],
+		...(freeRuntime ? { durable_objects: { bindings: [{ name: 'FREE_MAIL_RUNTIME', class_name: 'FreeMailRuntime' }] },
+			migrations: [{ tag: 'free-runtime-v1', new_sqlite_classes: ['FreeMailRuntime'] }] } : {}),
 		send_metrics: false,
 		assets: {
 			binding: 'assets',
@@ -330,8 +332,9 @@ async function waitForLogin(base, signal, timeoutMs) {
 // in finally; signals still request shutdown when no callback wrapper is used.
 export async function startLocalStack({
 	workerDir = path.join(root, 'mail-worker'),
+	freeRuntime = process.env.EPOMAIL_FREE_RUNTIME === 'true',
 	assetsDir = process.env.EPOMAIL_CANDIDATE_DIR ? path.resolve(process.env.EPOMAIL_CANDIDATE_DIR, 'dist') : path.join(workerDir, 'dist'),
-	workerEntry = process.env.EPOMAIL_CANDIDATE_DIR ? path.resolve(process.env.EPOMAIL_CANDIDATE_DIR, 'bundle/index.js') : path.join(workerDir, 'src/index.js'),
+	workerEntry = process.env.EPOMAIL_CANDIDATE_DIR ? path.resolve(process.env.EPOMAIL_CANDIDATE_DIR, 'bundle/index.js') : path.join(workerDir, freeRuntime ? 'src/free-runtime.js' : 'src/index.js'),
 	profileRequests = false,
 	enablePatIssuance = false,
 	enableTransportInfo = false,
@@ -399,7 +402,7 @@ export async function startLocalStack({
 		const runtimeEntry = path.resolve(helperDir, 'local-stack-runtime.mjs');
 		await fs.mkdir(os.tmpdir(), { recursive: true });
 		directory = await fs.mkdtemp(path.join(os.tmpdir(), 'epomail-local-'));
-		const config = await writeLocalConfig(directory, workerDir, assetsDir, workerEntry, Boolean(process.env.EPOMAIL_CANDIDATE_DIR), profileRequests, enablePatIssuance, enableTransportInfo);
+		const config = await writeLocalConfig(directory, workerDir, assetsDir, workerEntry, Boolean(process.env.EPOMAIL_CANDIDATE_DIR), profileRequests, enablePatIssuance, enableTransportInfo, freeRuntime);
 		secrets = config.secrets;
 		controller.signal.throwIfAborted();
 		child = spawn(process.execPath, [

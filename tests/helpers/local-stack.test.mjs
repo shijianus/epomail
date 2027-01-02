@@ -57,6 +57,18 @@ test('local archive smoke loads identical ESM bytes with bundling off and outbou
 	});
 });
 
+test('the opt-in Free local stack exports its actual SQLite object with a fresh disposable namespace', async () => {
+  await withDirectory(async directory => {
+    const { configPath, entryPath } = await writeLocalConfig(directory, directory, path.join(directory, 'dist'),
+      path.join(directory, 'src/free-runtime.js'), false, false, false, false, true);
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    assert.deepEqual(config.durable_objects.bindings, [{ name: 'FREE_MAIL_RUNTIME', class_name: 'FreeMailRuntime' }]);
+    assert.deepEqual(config.migrations, [{ tag: 'free-runtime-v1', new_sqlite_classes: ['FreeMailRuntime'] }]);
+    assert.match(await fs.readFile(entryPath, 'utf8'), /export \{ FreeMailRuntime \}/);
+    assert.equal(config.d1_databases[0].remote, false);
+  });
+});
+
 test('config uses only local dummy bindings and absolute repository assets; each run has fresh secrets', async () => {
 	await withDirectory(async directory => {
 		const workerDir = path.join(directory, 'repository with spaces', 'mail-worker');

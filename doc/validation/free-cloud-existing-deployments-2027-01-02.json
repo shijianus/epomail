@@ -1,0 +1,46 @@
+{
+  "observedAt": "2027-01-02T11:35:41.968Z",
+  "readOnly": true,
+  "results": [
+    {
+      "name": "epomail",
+      "deployment": {
+        "id": "a6dfcdb9-6771-4bd5-8603-b3a97b63303f",
+        "source": "wrangler",
+        "strategy": "percentage",
+        "author_email": "shijian.us@gmail.com",
+        "annotations": {
+          "workers/message": "Rollback production candidate: repeat login exceeded Free plan resources; preserve password work factor",
+          "workers/triggered_by": "deployment"
+        },
+        "versions": [
+          {
+            "version_id": "4e0cdcc2-0e77-4b1f-89f9-f3b594370609",
+            "percentage": 100
+          }
+        ],
+        "created_on": "2027-01-01T17:03:34.713729Z"
+      }
+    },
+    {
+      "name": "epomail-staging",
+      "deployment": {
+        "id": "583a05b4-ebdb-4809-8a24-d63132c4dbfa",
+        "source": "wrangler",
+        "strategy": "percentage",
+        "author_email": "shijian.us@gmail.com",
+        "annotations": {
+          "workers/message": "Verified CI 9b1c52d40f08f1ea7517ddde05773dd906dce155",
+          "workers/triggered_by": "deployment"
+        },
+        "versions": [
+          {
+            "version_id": "7dad8b73-a9a8-45bc-a846-9cd4b7bbb2ac",
+            "percentage": 100
+          }
+        ],
+        "created_on": "2027-01-01T16:42:28.450675Z"
+      }
+    }
+  ]
+}

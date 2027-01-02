@@ -1,0 +1,100 @@
+{
+  "observedAt": "2027-01-02T11:57:00.307Z",
+  "sources": {
+    "password": "doc/validation/free-durable-password-acceptance-2027-01-02.json",
+    "pqc": "doc/validation/pqc-free-durable-acceptance-2027-01-02.json",
+    "mailbox": "doc/validation/free-durable-cloud-mailbox-final-2027-01-02.json"
+  },
+  "decision": "PASS_FREE_RESOURCE_CHECKS",
+  "fullProductAcceptance": false,
+  "blocking": [],
+  "summaries": {
+    "password": {
+      "samples": 30,
+      "functionalPassed": true,
+      "traceComplete": true,
+      "http5xx": 0,
+      "networkFailures": 0,
+      "cpuSamples": 30,
+      "cpuP50Ms": 0,
+      "cpuP95Ms": 0,
+      "cpuMaxMs": 1,
+      "freeCpuBudgetMs": 10,
+      "freeCpuBudgetPassed": true,
+      "fullProductAcceptance": false,
+      "durableObject": {
+        "samples": 30,
+        "functionalPassed": true,
+        "traceComplete": true,
+        "http5xx": 0,
+        "networkFailures": 0,
+        "cpuSamples": 30,
+        "cpuP50Ms": 87,
+        "cpuP95Ms": 131,
+        "cpuMaxMs": 164,
+        "freeCpuBudgetMs": 30000,
+        "freeCpuBudgetPassed": true,
+        "fullProductAcceptance": false
+      },
+      "modelsVerified": true
+    },
+    "pqc": {
+      "samples": 30,
+      "functionalPassed": true,
+      "traceComplete": true,
+      "http5xx": 0,
+      "networkFailures": 0,
+      "cpuSamples": 30,
+      "cpuP50Ms": 0,
+      "cpuP95Ms": 1,
+      "cpuMaxMs": 1,
+      "freeCpuBudgetMs": 10,
+      "freeCpuBudgetPassed": true,
+      "fullProductAcceptance": false,
+      "durableObject": {
+        "samples": 30,
+        "functionalPassed": true,
+        "traceComplete": true,
+        "http5xx": 0,
+        "networkFailures": 0,
+        "cpuSamples": 30,
+        "cpuP50Ms": 28,
+        "cpuP95Ms": 61,
+        "cpuMaxMs": 98,
+        "freeCpuBudgetMs": 30000,
+        "freeCpuBudgetPassed": true,
+        "fullProductAcceptance": false
+      },
+      "modelsVerified": true
+    },
+    "mailbox": {
+      "samples": 67,
+      "functionalPassed": true,
+      "traceComplete": true,
+      "http5xx": 0,
+      "networkFailures": 0,
+      "cpuSamples": 67,
+      "cpuP50Ms": 0,
+      "cpuP95Ms": 0,
+      "cpuMaxMs": 1,
+      "freeCpuBudgetMs": 10,
+      "freeCpuBudgetPassed": true,
+      "fullProductAcceptance": false,
+      "durableObject": {
+        "samples": 67,
+        "functionalPassed": true,
+        "traceComplete": true,
+        "http5xx": 0,
+        "networkFailures": 0,
+        "cpuSamples": 67,
+        "cpuP50Ms": 9,
+        "cpuP95Ms": 235,
+        "cpuMaxMs": 387,
+        "freeCpuBudgetMs": 30000,
+        "freeCpuBudgetPassed": true,
+        "fullProductAcceptance": false
+      },
+      "modelsVerified": true
+    }
+  }
+}

@@ -292,6 +292,14 @@ jobs:
           node scripts/verify-staging-config.mjs --sandbox-outbound
           node --test tests/verify-production-readiness.test.mjs tests/verify-staging-config.test.mjs tests/public-beta-gate.test.mjs tests/release-promotion.test.mjs tests/recovery-directory.test.mjs tests/candidate-package.test.mjs
 
+      - name: Opt-in Free SQLite runtime build and local full-stack regression
+        env:
+          EPOMAIL_FREE_RUNTIME: 'true'
+        run: |
+          pnpm --dir mail-worker exec wrangler deploy --dry-run --config wrangler-free.toml --outdir "$RUNNER_TEMP/free-runtime-build"
+          node tests/fullstack-smoke.mjs
+          node tests/fullstack-browser-e2e.mjs
+
       - name: Freeze two independent builds and compare the release archives
         shell: bash
         env:

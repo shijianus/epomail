@@ -1,0 +1,48 @@
+# Isolated Free candidate. Replace only these placeholder D1/KV bindings with
+# newly provisioned candidate resources. Never reuse production resources.
+name = "epomail-pqc-free-candidate"
+main = "src/free-runtime.js"
+compatibility_date = "2025-06-04"
+compatibility_flags = ["nodejs_compat"]
+preview_urls = false
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[observability]
+enabled = true
+
+[durable_objects]
+bindings = [{ name = "FREE_MAIL_RUNTIME", class_name = "FreeMailRuntime" }]
+
+[[migrations]]
+tag = "free-runtime-v1"
+new_sqlite_classes = ["FreeMailRuntime"]
+
+[[d1_databases]]
+binding = "db"
+database_name = "epomail-pqc-free-candidate"
+database_id = "00000000-0000-4000-8000-000000000000"
+
+[[kv_namespaces]]
+binding = "kv"
+id = "00000000000000000000000000000000"
+
+[assets]
+binding = "assets"
+directory = "./dist"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[vars]
+ENVIRONMENT = "staging"
+ALLOW_URL_INIT = "false"
+EMAIL_OUTBOUND_ENABLED = "false"
+PERSONAL_FORWARDING_ENABLED = "false"
+TRANSPORT_INFO_ENABLED = "false"
+ENABLE_PAT_ISSUANCE = "false"
+domain = ["example.com"]
+admin = "admin@example.com"
+
+[build]
+command = "node ./build.mjs"
