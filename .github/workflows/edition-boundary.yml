@@ -1,0 +1,36 @@
+name: Edition boundary
+
+on:
+  push:
+    branches: [master, main, 'release/**', 'pqc/**']
+  pull_request:
+    branches: [master, main, 'release/**', 'pqc/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  edition-boundary:
+    name: Edition boundary (free and PQC)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Inspect candidate data using the target branch's checker on PRs.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: '24.14.0'
+      - name: Check branch boundary
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git fetch --no-tags origin "$SOURCE_SHA"
+          node scripts/check-edition-boundary.mjs "$TARGET_BRANCH" "$SOURCE_SHA"
+      - name: Check boundary regression cases
+        run: node --test tests/edition-boundary.test.mjs
