@@ -2,7 +2,7 @@
 
 ### PQC 运行时与公测整包推进、真实 MX 收信及 Free 资源阻断（2027-01-02）
 
-* **关联提交 (Git Commit)**：待本轮实现提交后归档完整 SHA。
+* **关联提交 (Git Commit)**：`212a7b98c65d6596165050f15841967b90e8933f`（Short: `212a7b9`）。
 * **专项文档**：[完整矩阵与复现](doc/pqc-beta-validation-2027-01-02.md)。
 * **用户最新决定**：不升级 Workers 套餐，保持生产版本；已按用户明确指令更新两域供应商密钥。没有降低密码迭代、开启外发或再次生产切流。
 * **生产纠偏**：控制面与运行时确认活动 Version 为 `4e0cdcc2-0e77-4b1f-89f9-f3b594370609`，Deployment `a6dfcdb9-6771-4bd5-8603-b3a97b63303f`，源码标识 `45e75d6974fa2a18b64f87a3e355ee4d3f733a89`。下方 1 月 1 日顶部维护更新记录之后，17:03 UTC 已因 Free CPU 资源问题回退，先前报告遗漏该事实；以本节和[回退原始证据](doc/validation/pqc-production-rollback-live-2027-01-01.json)为准。
@@ -11,6 +11,8 @@
 * **真实邮件**：[供应商密钥有效](doc/validation/provider-update-2027-01-02.json)，两域均 verified；独立供应商 → 真实 MX → 当前生产入库及附件摘要一致，7.420 / 7.952 秒；双域功能及桌面/移动浏览器 11 项通过。临时账号、会话、邮件、对象与队列 finally 清理。[生产未换版本验收](doc/validation/production-mx-2027-01-02.json)不冒充新候选或公网外发/回调签收。
 * **真实停止证据**：本地原生接口可算，但[云端原生](doc/validation/native-password-cloud-diagnostic-2027-01-02.json)仍限制 100,000 次，已否决替换；[既有 Wasm 云端 30 次](doc/validation/wasm-password-cloud-2027-01-02.json)有 5 次 503。全部探针 Worker 已删除，没有数据库或对象。Free 不能签收公开放量；尊重用户不升级决定。
 * **已完成本地核验**：根 Node 443/443；密码/WAT 11/11；登录类型与 37/37、登录浏览器 15/15；真栈冒烟 27/27、隐私 11/11、主邮箱浏览器 80/80；构建及六语言四项通过。Worker 相关最终专项及完整套件、压力、候选 CI 结果完成后另补，不将进行中写成 PASS。
+* **CI 接线纠正**：首轮 Quality 的登录浏览器作业没有安装 Worker 依赖，新增 E0 公开验签步骤误置于此作业而报 `Cannot find module wrangler`；已将该步骤移至依赖齐全的 Worker 作业，发布门禁回归 24/24，不跳过新测试。
+* **清理异常实录**：解包候选冒烟的业务断言完成，但 Windows 进程关闭事件等待超时，临时状态目录 `C:\Users\Smart Kevin\AppData\Local\Temp\epomail-local-4HbTsl` 保留。随后确认原进程已不存在；自动审批以策略阻止为由拒绝删除该目录及仓库外密钥临时副本，不能写成零残留。用户需手动清除这两处，本轮其余成功套件及生产账号清理不受影响。
 * **原始失败保留**：默认 headless-shell ICU 启动失败，完整 Chromium 重跑通过；原生云端不支持、Wasm 云端 503 与构建的 Wrangler 多环境提示均保留。历史凭据账户侧处置、A1 真实后端预算/批准、A2/A3、E 产品、恢复与人工门禁没有勾销。
 
 # Ep
